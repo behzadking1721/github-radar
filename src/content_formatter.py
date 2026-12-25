@@ -28,42 +28,70 @@ def _link(label: str, url: str) -> str:
     return f'<a href="{_safe_url(url)}">{_escape(label, 120)}</a>'
 
 
-def _topics(item: dict[str, Any]) -> str:
+def _topics(item: dict[str, Any]) -> list[str]:
     topics = item.get("topics", [])
-    return "، ".join(_escape(topic, 60) for topic in topics[:6]) if topics else UNKNOWN
+    return [str(topic).strip() for topic in topics[:8] if str(topic).strip()] if isinstance(topics, list) else []
 
 
 def _repo_link(item: dict[str, Any]) -> str:
     return _link("مشاهدهٔ مخزن GitHub", required_text(item.get("url"), "item.url"))
 
 
+def _license_text(value: Any) -> str:
+    if not value or str(value).strip().upper() in {"NOASSERTION", "NONE", "NULL"}:
+        return "مجوز از طریق اطلاعات عمومی GitHub قابل تأیید نیست؛ پیش از استفاده، فایل LICENSE مخزن را بررسی کنید."
+    return _escape(value, 100)
+
+
 def format_github(item: dict[str, Any], channel_title: str) -> str:
     description = _escape(required_text(item.get("description"), "item.description"))
+    raw_topics = _topics(item)
+    topics = "، ".join(_escape(topic, 60) for topic in raw_topics) if raw_topics else UNKNOWN
+    topic_text = "، ".join(raw_topics[:5]) if raw_topics else ""
     language = _escape(item.get("language") or UNKNOWN, 100)
-    license_name = _escape(item.get("license") or "در اطلاعات مخزن مشخص نشده است", 100)
     stats = []
     for key, label in (("stars", "ستاره"), ("forks", "انشعاب")):
         value = item.get(key)
         if isinstance(value, int) and value >= 0:
             stats.append(f"{label}: {value:,}")
+
+    # The collector currently uses GitHub search metadata only. Keep interpretations
+    # explicitly qualified until README/documentation evidence is collected.
+    interpretation = (
+        f"از توضیح سازنده و برچسب‌های مخزن، پروژه در حوزهٔ «{_escape(topic_text, 240)}» قرار می‌گیرد."
+        if topic_text
+        else "بر اساس توضیح کوتاه سازنده، کاربرد دقیق هنوز به‌طور مستقل قابل تشخیص نیست."
+    )
+    suitable = (
+        f"احتمالاً برای توسعه‌دهندگان یا افرادی مناسب است که با موضوعات «{_escape(topic_text, 240)}» کار می‌کنند."
+        if topic_text
+        else "مخاطب هدف از اطلاعات فعلی GitHub مشخص نیست."
+    )
+
+    # Make the repository name itself the first, prominent, clickable element.
+    project = required_text(item.get("title"), "item.title")
+    project_link = _link(project, required_text(item.get("url"), "item.url"))
     return "\n".join(
         [
+            f"<b>🔎 {project_link}</b>",
+            "",
             f"<b>{_escape(channel_title, 100)}</b>",
             "",
-            f"📌 پروژه: <b>{_escape(required_text(item.get('title'), 'item.title'), 160)}</b>",
+            "📝 معرفی پروژه:",
+            description,
             "",
-            "📝 معرفی:",
-            f"طبق توضیح ثبت‌شده در GitHub: {description}",
+            "⚙️ چه کاری انجام می‌دهد؟",
+            interpretation,
+            "این برداشت اولیه است؛ برای توضیح دقیق قابلیت‌ها باید README و نمونه‌های رسمی پروژه بررسی شوند.",
             "",
-            "⚙️ مسئله و کاربرد:",
-            f"موضوعی که سازنده برای پروژه نوشته: {description}",
-            "کاربرد عملی را با توجه به توضیح و مستندات خود پروژه بررسی کنید.",
+            "🎯 مناسب چه کسانی است؟",
+            suitable,
             "",
-            f"🧩 موضوعات ثبت‌شده: {_topics(item)}",
-            f"💻 زبان: {language}",
-            f"📄 مجوز: {license_name}",
+            f"🛠 زبان برنامه‌نویسی: {language}",
+            f"📄 مجوز: {_license_text(item.get('license'))}",
+            f"🧩 موضوعات GitHub: {topics}",
             f"⭐ آمار: {_escape(' | '.join(stats) if stats else UNKNOWN, 120)}",
-            f"🔗 مخزن: {_repo_link(item)}",
+            f"🔗 لینک مخزن: {_repo_link(item)}",
         ]
     )
 
@@ -150,7 +178,7 @@ def format_future_tech(item: dict[str, Any], channel_title: str) -> str:
             f"طبق توضیح ثبت‌شده در GitHub: {description}",
             "",
             "💡 چرا و برای چه کسی؟",
-            f"برای کسانی که موضوع «{_topics(item)}» برایشان کاربرد دارد؛ توضیحات و نمونه‌های رسمی پروژه را پیش از استفاده ببینید.",
+            f"برای کسانی که موضوع «{_escape('، '.join(_topics(item)), 300)}» برایشان کاربرد دارد؛ توضیحات و نمونه‌های رسمی پروژه را پیش از استفاده ببینید.",
             "",
             "💳 هزینه و محدودیت:",
             f"کد مخزن با مجوز {license_name} منتشر شده است؛ رایگان‌بودن میزبانی یا سرویس‌های جانبی از این موضوع نتیجه نمی‌شود.",

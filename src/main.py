@@ -85,7 +85,11 @@ def run_channel(channel_id: str, dry_run: bool = False) -> bool:
         return False
 
     try:
-        TelegramSender(token).send(chat_id, text)
+        TelegramSender(token).send(
+            chat_id,
+            text,
+            disable_web_page_preview=(channel_id != "github-radar"),
+        )
     except TelegramError as error:
         LOGGER.error("Channel %s was not published: %s", channel_id, error)
         raise

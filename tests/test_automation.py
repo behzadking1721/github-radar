@@ -10,7 +10,7 @@ from unittest.mock import patch
 
 from src.api_collector import load_verified_apis
 from src.content_formatter import format_post, github_project_buttons, github_project_image_url
-from src.persian_summary import GeminiSummaryProvider, GroqSummaryProvider, OpenRouterSummaryProvider, fallback_persian_summary, persian_summary, providers_from_env, validate_persian_summary
+from src.persian_summary import GeminiSummaryProvider, GroqSummaryProvider, OpenRouterSummaryProvider, ZaiSummaryProvider, fallback_persian_summary, persian_summary, providers_from_env, validate_persian_summary
 from src.duplicate_checker import DuplicateChecker
 from src.github_collector import GitHubCollector
 from src.schedule import tehran_time_to_utc_hour_minute
@@ -213,16 +213,23 @@ class AutomationTests(unittest.TestCase):
         self.assertIn("systemInstruction", seen[-1]["payload"])
         self.assertEqual(seen[-1]["payload"]["generationConfig"]["maxOutputTokens"], 420)
 
+        summary = ZaiSummaryProvider("zai-test-key", opener=opener).summarize(item)
+        self.assertIn("خودکارکردن", summary)
+        self.assertEqual(seen[-1]["url"], "https://api.z.ai/api/paas/v4/chat/completions")
+        self.assertEqual(seen[-1]["payload"]["model"], "glm-4.7-flash")
+        self.assertEqual(seen[-1]["auth"], "Bearer zai-test-key")
+
     def test_persian_summary_provider_order_and_fallback(self):
         providers = providers_from_env({
             "PERSIAN_SUMMARY_PROVIDER": "auto",
             "GROQ_API_KEY": "groq-test-key",
             "OPENROUTER_API_KEY": "openrouter-test-key",
             "GEMINI_API_KEY": "gemini-test-key",
+            "ZAI_API_KEY": "zai-test-key",
         })
         self.assertEqual(
             [provider.name for provider in providers],
-            ["groq", "openrouter", "gemini"],
+            ["groq", "openrouter", "gemini", "zai"],
         )
         gemini_only = providers_from_env({
             "PERSIAN_SUMMARY_PROVIDER": "gemini",

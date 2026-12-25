@@ -10,5 +10,5 @@
     "require_license": false
   },
   "style": "professional",
-  "max_post_chars": 3900
+  "max_post_chars": 1024
 }

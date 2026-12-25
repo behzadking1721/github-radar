@@ -35,23 +35,48 @@ class TelegramSender:
         chat_id: str,
         text: str,
         disable_web_page_preview: bool = False,
+        reply_markup: dict[str, Any] | None = None,
     ) -> dict[str, Any]:
-        if not chat_id.strip():
-            raise ValueError("Telegram channel ID is missing")
         if not text or len(text) > 4096:
             raise ValueError("Telegram message must contain 1 to 4096 characters")
-        endpoint = f"https://api.telegram.org/bot{self._token}/sendMessage"
-        payload = json.dumps(
-            {
-                "chat_id": chat_id.strip(),
-                "text": text,
-                "parse_mode": "HTML",
-                "disable_web_page_preview": disable_web_page_preview,
-            }
-        ).encode("utf-8")
+        payload: dict[str, Any] = {
+            "chat_id": chat_id.strip(),
+            "text": text,
+            "parse_mode": "HTML",
+            "disable_web_page_preview": disable_web_page_preview,
+        }
+        if reply_markup:
+            payload["reply_markup"] = reply_markup
+        return self._post("sendMessage", chat_id, payload)
+
+    def send_photo(
+        self,
+        chat_id: str,
+        photo_url: str,
+        caption: str,
+        reply_markup: dict[str, Any] | None = None,
+    ) -> dict[str, Any]:
+        if not photo_url.startswith("https://"):
+            raise ValueError("Telegram photo URL must use HTTPS")
+        if not caption or len(caption) > 1024:
+            raise ValueError("Telegram photo caption must contain 1 to 1024 characters")
+        payload: dict[str, Any] = {
+            "chat_id": chat_id.strip(),
+            "photo": photo_url,
+            "caption": caption,
+            "parse_mode": "HTML",
+        }
+        if reply_markup:
+            payload["reply_markup"] = reply_markup
+        return self._post("sendPhoto", chat_id, payload)
+
+    def _post(self, method: str, chat_id: str, payload: dict[str, Any]) -> dict[str, Any]:
+        if not chat_id.strip():
+            raise ValueError("Telegram channel ID is missing")
+        endpoint = f"https://api.telegram.org/bot{self._token}/{method}"
         request = Request(
             endpoint,
-            data=payload,
+            data=json.dumps(payload).encode("utf-8"),
             headers={"Content-Type": "application/json"},
             method="POST",
         )

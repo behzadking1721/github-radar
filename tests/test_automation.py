@@ -9,7 +9,8 @@ from pathlib import Path
 from unittest.mock import patch
 
 from src.api_collector import load_verified_apis
-from src.content_formatter import format_post
+from src.content_formatter import format_post, github_project_buttons, github_project_image_url
+from src.persian_summary import CloudflareWorkersAIProvider, fallback_persian_summary, validate_persian_summary
 from src.duplicate_checker import DuplicateChecker
 from src.github_collector import GitHubCollector
 from src.schedule import tehran_time_to_utc_hour_minute
@@ -106,9 +107,10 @@ class AutomationTests(unittest.TestCase):
             ),
         }
         text = format_post("github-radar", repo, "GitHub Radar")
-        self.assertIn("لایهٔ اتصال میان نرم‌افزارها و سرویس‌های مختلف", text)
-        self.assertIn("REST API", text)
-        self.assertNotIn("از توضیح سازنده و برچسب‌های مخزن", text)
+        self.assertIn("اتصال نرم‌افزارها و سرویس‌های مختلف", text)
+        self.assertNotIn("Connect your users", text)
+        self.assertNotIn("fully-featured", text)
+        self.assertLessEqual(len(text), 1024)
 
     def test_each_channel_formats_safe_persian_html(self):
         repo = {
@@ -125,40 +127,71 @@ class AutomationTests(unittest.TestCase):
         for channel in ("github-radar", "free-api-radar", "future-tech-radar"):
             with self.subTest(channel=channel):
                 text = format_post(channel, repo, "عنوان کانال")
-                self.assertIn("&lt;tag&gt; &amp; details.", text)
                 if channel == "github-radar":
-                    self.assertIn("https://github.com/example/project", text.splitlines()[1])
+                    self.assertNotIn("Description with", text)
+                    self.assertNotIn("https://github.com/example/project", text)
+                    self.assertLessEqual(len(text), 1024)
                 else:
+                    self.assertIn("&lt;tag&gt; &amp; details.", text)
                     self.assertIn('<a href="https://github.com/example/project">', text)
-                self.assertLessEqual(len(text), 3900)
+                    self.assertLessEqual(len(text), 3900)
         api_text = format_post("free-api-radar", repo, "عنوان کانال")
         self.assertIn("Pricing or free-tier limits could not be verified.", api_text)
         self.assertIn("Free and open source", api_text)
 
-    def test_github_post_has_prominent_clickable_project_and_clear_sections(self):
+    def test_github_caption_is_persian_photo_ready(self):
         repo = {
-            "id": "example/project",
-            "title": "example/project",
+            "id": "example/project", "title": "example/project",
             "url": "https://github.com/example/project",
-            "description": "A useful open source project.",
-            "language": "Python",
-            "license": "NOASSERTION",
-            "stars": 123,
-            "forks": 4,
+            "description": "A useful open source project.", "language": "Python",
+            "license": "NOASSERTION", "stars": 123, "forks": 4,
             "topics": ["automation", "agents"],
         }
-        text = format_post("github-radar", repo, "GitHub Radar")
-        self.assertEqual(text.splitlines()[:2], ["<b>🔎 example/project</b>", "https://github.com/example/project"])
-        self.assertIn("📝 معرفی پروژه:", text)
-        self.assertIn("⚙️ چه کاری انجام می‌دهد؟", text)
-        self.assertIn("🎯 مناسب چه کسانی است؟", text)
-        self.assertIn("🛠 زبان برنامه‌نویسی: Python", text)
-        self.assertIn("مجوز از طریق اطلاعات عمومی GitHub قابل تأیید نیست", text)
-        self.assertIn("https://github.com/example/project", text.splitlines()[1])
+        with patch.dict(os.environ, {"PERSIAN_SUMMARY_PROVIDER": "none"}, clear=False):
+            text = format_post("github-radar", repo, "GitHub Radar")
+        self.assertTrue(text.startswith("<b>🔎 example/project</b>"))
+        self.assertNotIn("A useful open source project.", text)
+        self.assertNotIn("https://github.com/example/project", text)
+        self.assertIn("⭐ 123", text)
+        self.assertIn("🛠 Python", text)
         self.assertIn("#GitHubRadar", text)
-        self.assertIn("#OpenSource", text)
-        self.assertEqual(text.count("A useful open source project."), 1)
-        self.assertNotIn("کاربرد عملی را با توجه به توضیح", text)
+        self.assertLessEqual(len(text), 1024)
+        self.assertEqual(github_project_image_url(repo), "https://opengraph.githubassets.com/1/example/project")
+        buttons = github_project_buttons(repo)["inline_keyboard"][0]
+        self.assertEqual([b["text"] for b in buttons], ["مشاهده پروژه", "↗️ اشتراک‌گذاری"])
+        self.assertIn("t.me/share/url", buttons[1]["url"])
+
+    def test_persian_summary_validation_and_fallback(self):
+        self.assertIsNone(validate_persian_summary("This is a long English summary that should never be published in the channel."))
+        self.assertIsNotNone(validate_persian_summary("این پروژه برای خودکارکردن کارهای تکراری ساخته شده و به توسعه‌دهندگان کمک می‌کند زمان کمتری صرف کارهای دستی کنند."))
+        summary = fallback_persian_summary({"topics": ["automation"], "language": "Python"})
+        self.assertIn("مستندات رسمی", summary)
+        self.assertNotIn("useful", summary)
+
+    def test_cloudflare_provider_request(self):
+        seen = {}
+        def opener(request, timeout):
+            seen["url"] = request.full_url
+            seen["payload"] = json.loads(request.data)
+            seen["auth"] = request.headers.get("Authorization")
+            body = {"choices": [{"message": {"content": "این پروژه برای خودکارکردن کارهای تکراری ساخته شده و به توسعه‌دهندگان کمک می‌کند زمان کمتری صرف کارهای دستی کنند."}}]}
+            return Response(json.dumps(body).encode())
+        summary = CloudflareWorkersAIProvider("account123", "test-token", opener=opener).summarize({"title": "example/project", "description": "Automation"})
+        self.assertIn("خودکارکردن", summary)
+        self.assertEqual(seen["url"], "https://api.cloudflare.com/client/v4/accounts/account123/ai/run/@cf/google/gemma-4-26b-a4b-it")
+        self.assertIn("messages", seen["payload"])
+        self.assertEqual(seen["auth"], "Bearer test-token")
+
+    def test_telegram_sender_send_photo_with_buttons(self):
+        seen = {}
+        def opener(request, timeout):
+            seen["url"] = request.full_url; seen["payload"] = json.loads(request.data)
+            return Response(b'{"ok":true,"result":{"message_id":2}}')
+        buttons = {"inline_keyboard": [[{"text": "مشاهده پروژه", "url": "https://github.com/example/project"}]]}
+        TelegramSender("test-token", opener=opener, sleep=lambda _d: None).send_photo("-1001", "https://opengraph.githubassets.com/1/example/project", "<b>سلام</b>", reply_markup=buttons)
+        self.assertIn("/sendPhoto", seen["url"])
+        self.assertEqual(seen["payload"]["caption"], "<b>سلام</b>")
+        self.assertEqual(seen["payload"]["reply_markup"], buttons)
 
     def test_external_api_catalog_requires_verifiable_free_status(self):
         record = {
@@ -252,7 +285,7 @@ class AutomationTests(unittest.TestCase):
                 for channel in main.CONFIGS:
                     with self.subTest(channel=channel):
                         self.assertFalse(main.run_channel(channel, dry_run=True))
-                self.assertEqual(print_mock.call_count, 3)
+                self.assertEqual(print_mock.call_count, 5)  # GitHub dry-run also prints image + buttons
                 self.assertEqual(json.loads(history_path.read_text(encoding="utf-8"))["channels"], {})
 
     def test_missing_channel_secret_skips_without_crashing(self):

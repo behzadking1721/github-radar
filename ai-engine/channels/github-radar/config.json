@@ -1,0 +1,40 @@
+{
+  "id": "github-radar",
+  "enabled": true,
+  "language": "fa",
+  "timezone": "Asia/Tehran",
+  "target": "Telegram",
+  "chat_id_env": "RADAR_GITHUB_CHAT_ID",
+  "collector": {
+    "type": "github_search",
+    "query": "stars:>100 topic:developer-tools",
+    "per_page": 30,
+    "require_license": false
+  },
+  "editorial": {
+    "style": "professional",
+    "max_post_chars": 1024,
+    "include_repository_url": true,
+    "include_unverified_statistics": false,
+    "require_fact_check": true,
+    "require_duplicate_check": true,
+    "require_quality_approval": true
+  },
+  "publishing": {
+    "posts_per_day_target": 3,
+    "image_enabled": false,
+    "automatic_publish": false
+  },
+  "prompt_files": [
+    "../../core/system.md",
+    "../../core/research.md",
+    "../../core/fact-check.md",
+    "../../core/quality-control.md",
+    "prompt.md",
+    "style.md",
+    "topics.md",
+    "examples.md"
+  ],
+  "operational_config_reference": "../../../config/github_radar.json",
+  "notes": "Prompt-profile reference only. Runtime loading is not implemented in this phase."
+}

@@ -54,7 +54,7 @@ def validate_persian_summary(value: Any) -> str | None:
     if not isinstance(value, str):
         return None
     text = re.sub(r"\s+", " ", value).strip().strip('"')
-    if not text or text == "INSUFFICIENT" or len(text) > 700:
+    if not text or text == "INSUFFICIENT" or len(text) > 650:
         return None
     if URL_RE.search(text) or "<" in text or ">" in text or "#" in text:
         return None

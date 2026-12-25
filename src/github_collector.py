@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import base64
 from typing import Any
 from urllib.parse import quote
 
@@ -60,6 +61,20 @@ class GitHubCollector:
                 }
             )
         return collected
+
+    def enrich(self, item: dict[str, Any]) -> dict[str, Any]:
+        """Fetch README only for the single selected repository."""
+        full_name = required_text(item.get("title"), "item.title")
+        response = self.request_json(f"https://api.github.com/repos/{full_name}/readme")
+        encoded = response.get("content", "")
+        if isinstance(encoded, str) and encoded.strip():
+            try:
+                readme = base64.b64decode(encoded).decode("utf-8", errors="replace")
+            except (ValueError, UnicodeError):
+                readme = ""
+            if readme.strip():
+                item["readme_text"] = readme[:30000]
+        return item
 
 
 def request_github_json(url: str, token: str = "") -> dict[str, Any]:

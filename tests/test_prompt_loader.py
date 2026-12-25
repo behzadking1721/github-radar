@@ -66,7 +66,7 @@ class PromptLoaderTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 load_channel_prompt("github-radar", root=root)
 
-    def test_orcarouter_request_uses_selected_deepseek_model_and_openai_compatible_endpoint(self):
+    def test_orcarouter_request_uses_selected_glm_model_and_openai_compatible_endpoint(self):
         custom_prompt = "CUSTOM ORCAROUTER PROMPT"
         captured = {}
         persian = "این پروژه برای خودکارکردن کارهای تکراری ساخته شده و به توسعه‌دهندگان کمک می‌کند زمان کمتری صرف کارهای دستی کنند."
@@ -86,7 +86,7 @@ class PromptLoaderTests(unittest.TestCase):
 
         self.assertIn("خودکارکردن", result)
         self.assertEqual(captured["url"], "https://api.orcarouter.ai/v1/chat/completions")
-        self.assertEqual(captured["payload"]["model"], "deepseek/deepseek-v4.1-flash-1214-free")
+        self.assertEqual(captured["payload"]["model"], "z-ai/glm-5.3-flash-free")
         self.assertEqual(captured["payload"]["messages"][0], {"role": "system", "content": custom_prompt})
         self.assertEqual(captured["headers"]["Authorization"], "Bearer unit-test-key")
         self.assertEqual(captured["timeout"], 20)

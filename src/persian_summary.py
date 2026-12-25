@@ -112,7 +112,7 @@ class OpenAICompatibleSummaryProvider:
         return {
             "model": self.model,
             "messages": [
-                {"role": "system", "content": SYSTEM_PROMPT},
+                {"role": "system", "content": getattr(self, "system_prompt", SYSTEM_PROMPT)},
                 {"role": "user", "content": _source_text(item)},
             ],
             "temperature": 0.2,
@@ -213,7 +213,7 @@ class GeminiSummaryProvider:
         if not self.api_key:
             return None
         payload = {
-            "systemInstruction": {"parts": [{"text": SYSTEM_PROMPT}]},
+            "systemInstruction": {"parts": [{"text": getattr(self, "system_prompt", SYSTEM_PROMPT)}]},
             "contents": [
                 {
                     "role": "user",
@@ -262,7 +262,7 @@ def fallback_persian_summary(item: dict[str, Any]) -> str:
     return "این پروژهٔ متن‌باز در GitHub معرفی شده است؛ برای شناخت کاربرد دقیق و امکانات آن، مستندات رسمی پروژه را ببینید."
 
 
-def providers_from_env(env: dict[str, str] | None = None) -> list[SummaryProvider]:
+def providers_from_env(\n    env: dict[str, str] | None = None,\n    system_prompt: str | None = None,\n) -> list[SummaryProvider]:
     values = os.environ if env is None else env
     mode = str(values.get("PERSIAN_SUMMARY_PROVIDER") or "auto").strip().lower()
     if mode in {"none", "off", "fallback"}:

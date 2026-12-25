@@ -262,7 +262,10 @@ def fallback_persian_summary(item: dict[str, Any]) -> str:
     return "این پروژهٔ متن‌باز در GitHub معرفی شده است؛ برای شناخت کاربرد دقیق و امکانات آن، مستندات رسمی پروژه را ببینید."
 
 
-def providers_from_env(\n    env: dict[str, str] | None = None,\n    system_prompt: str | None = None,\n) -> list[SummaryProvider]:
+def providers_from_env(
+    env: dict[str, str] | None = None,
+    system_prompt: str | None = None,
+) -> list[SummaryProvider]:
     values = os.environ if env is None else env
     mode = str(values.get("PERSIAN_SUMMARY_PROVIDER") or "auto").strip().lower()
     if mode in {"none", "off", "fallback"}:
@@ -285,16 +288,22 @@ def providers_from_env(\n    env: dict[str, str] | None = None,\n    system_prom
         str(values.get("GEMINI_MODEL") or ""),
     )
     if mode == "groq":
-        return [groq]
-    if mode == "openrouter":
-        return [openrouter]
-    if mode == "gemini":
-        return [gemini]
-    if mode == "zai":
-        return [zai]
-    # Auto (and any unknown value) is deliberately safe: Groq first,
-    # OpenRouter second, Gemini third, Z.ai fourth, then metadata fallback.
-    return [groq, openrouter, gemini, zai]
+        selected = [groq]
+    elif mode == "openrouter":
+        selected = [openrouter]
+    elif mode == "gemini":
+        selected = [gemini]
+    elif mode == "zai":
+        selected = [zai]
+    else:
+        # Auto (and any unknown value) is deliberately safe: Groq first,
+        # OpenRouter second, Gemini third, Z.ai fourth, then metadata fallback.
+        selected = [groq, openrouter, gemini, zai]
+
+    if system_prompt:
+        for provider in selected:
+            setattr(provider, "system_prompt", system_prompt)
+    return selected
 
 
 def _http_error_category(status: int) -> str:
@@ -309,8 +318,21 @@ def _http_error_category(status: int) -> str:
     return "request_rejected"
 
 
-def persian_summary(item: dict[str, Any], providers: list[SummaryProvider] | None = None) -> str:
-    for provider in providers_from_env() if providers is None else providers:
+def persian_summary(
+    item: dict[str, Any],
+    providers: list[SummaryProvider] | None = None,
+    system_prompt: str | None = None,
+) -> str:
+    active_providers = (
+        providers_from_env(system_prompt=system_prompt)
+        if providers is None
+        else providers
+    )
+    if system_prompt and providers is not None:
+        for provider in active_providers:
+            setattr(provider, "system_prompt", system_prompt)
+
+    for provider in active_providers:
         # Built-in providers expose api_key; an empty value means the secret
         # was not wired/configured, which is different from a provider error.
         if getattr(provider, "api_key", None) == "":
@@ -322,7 +344,6 @@ def persian_summary(item: dict[str, Any], providers: list[SummaryProvider] | Non
         try:
             summary = provider.summarize(item)
         except HTTPError as error:
-            # Log only a safe category/status; never headers, keys, or bodies.
             LOGGER.warning(
                 "Persian summary provider %s unavailable: %s (HTTP %s)",
                 provider.name,

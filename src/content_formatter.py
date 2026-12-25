@@ -85,7 +85,7 @@ def _practical_readme_summary(readme: Any, description: str) -> str:
 
 
 def format_github(item: dict[str, Any], channel_title: str) -> str:
-    description = _escape(required_text(item.get("description"), "item.description"))
+    description = _escape(item.get("description") or "توضیح کوتاهی از سوی سازنده ثبت نشده است.")
     raw_topics = _topics(item)
     topics = "، ".join(_escape(topic, 60) for topic in raw_topics[:6]) if raw_topics else UNKNOWN
     language = _escape(item.get("language") or UNKNOWN, 100)
@@ -103,13 +103,13 @@ def format_github(item: dict[str, Any], channel_title: str) -> str:
         "",
         f"<b>{_escape(channel_title, 100)}</b>",
         "",
-        "📝 معرفی:",
+        "📝 معرفی پروژه:",
         description,
         "",
     ]
     if evidence:
         lines.extend([
-            "⚙️ این پروژه چه کاری انجام می‌دهد؟",
+            "⚙️ چه کاری انجام می‌دهد؟",
             _practical_readme_summary(item.get("readme_text"), description),
             "",
             "📖 نکته‌های مستندات رسمی (README):",
@@ -117,7 +117,7 @@ def format_github(item: dict[str, Any], channel_title: str) -> str:
         lines.extend(f"• {_escape(paragraph, 420)}" for paragraph in evidence[:3])
     else:
         lines.extend([
-            "⚙️ کاربرد پروژه:",
+            "⚙️ چه کاری انجام می‌دهد؟",
             "README قابل دریافت نبود؛ بنابراین فعلاً فقط می‌توان گفت:",
             f"• توضیح سازنده: {description}",
             "• کاربرد دقیق و امکانات عملی هنوز از مستندات قابل تأیید نیست.",
@@ -133,7 +133,7 @@ def format_github(item: dict[str, Any], channel_title: str) -> str:
             else "مخاطب هدف را باید با توجه به نمونه‌ها و مستندات رسمی پروژه مشخص کرد."
         ),
         "",
-        f"🛠 زبان: {language}",
+        f"🛠 زبان برنامه‌نویسی: {language}",
         f"📄 مجوز: {_license_text(item.get('license'))}",
         f"🧩 برچسب‌ها: {topics}",
         f"⭐ آمار GitHub: {_escape(' | '.join(stats) if stats else UNKNOWN, 120)}",

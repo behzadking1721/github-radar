@@ -24,4 +24,15 @@ Analyze the supplied GitHub repository evidence and produce a detailed but easy-
 
 ## Exact output format
 
-Return one clear Persian paragraph of 4 to 6 informative sentences, usually 450 to 650 characters and never more than 650 characters. Prefer useful explanation over filler. Do not add a title, bullets, hashtags, links, Markdown, HTML, or notes; the Python formatter adds the rest of the Telegram post. No title, bullets, hashtags, links, Markdown, HTML, or notes. The Python formatter adds the rest of the Telegram post.
+Return one friendly, natural Persian paragraph of 6 to 8 short, informative sentences. Aim for 500 to 700 Persian characters; never exceed 700 characters. Keep it roughly half the length of a long-form project explanation so it is comfortable to read in a Telegram post.
+
+Use this order where the evidence supports it:
+1. Explain simply what the project is and what problem it solves.
+2. Describe its two most useful capabilities in everyday language.
+3. Give one short, realistic example of using it.
+4. Say who is most likely to benefit.
+5. Add one useful limitation or requirement only if verified.
+
+Write like a knowledgeable friend explaining an interesting project, not like a formal product brochure. Prefer short sentences and concrete details. Avoid repeating the same idea. Do not pad the text just to reach the target length.
+
+Do not add a title, bullets, hashtags, links, Markdown, HTML, emoji, or notes; the Python formatter adds the rest of the Telegram post. If evidence is inadequate, return exactly INSUFFICIENT.

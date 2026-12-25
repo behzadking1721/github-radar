@@ -92,6 +92,28 @@ class AutomationTests(unittest.TestCase):
         self.assertIn("Pricing or free-tier limits could not be verified.", api_text)
         self.assertIn("Free and open source", api_text)
 
+    def test_github_post_has_prominent_clickable_project_and_clear_sections(self):
+        repo = {
+            "id": "example/project",
+            "title": "example/project",
+            "url": "https://github.com/example/project",
+            "description": "A useful open source project.",
+            "language": "Python",
+            "license": "NOASSERTION",
+            "stars": 123,
+            "forks": 4,
+            "topics": ["automation", "agents"],
+        }
+        text = format_post("github-radar", repo, "GitHub Radar")
+        self.assertTrue(text.startswith('<b>🔎 <a href="https://github.com/example/project">example/project</a></b>'))
+        self.assertIn("📝 معرفی پروژه:", text)
+        self.assertIn("⚙️ چه کاری انجام می‌دهد؟", text)
+        self.assertIn("🎯 مناسب چه کسانی است؟", text)
+        self.assertIn("🛠 زبان برنامه‌نویسی: Python", text)
+        self.assertIn("مجوز از طریق اطلاعات عمومی GitHub قابل تأیید نیست", text)
+        self.assertEqual(text.count("A useful open source project."), 1)
+        self.assertNotIn("کاربرد عملی را با توجه به توضیح", text)
+
     def test_external_api_catalog_requires_verifiable_free_status(self):
         record = {
             "id": "sample-service",

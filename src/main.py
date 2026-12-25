@@ -53,6 +53,14 @@ def run_channel(channel_id: str, dry_run: bool = False) -> bool:
         LOGGER.info("Channel %s has no new items; nothing published", channel_id)
         return False
 
+    # README is fetched only for the one item selected for publication.
+    enrich = getattr(collector, "enrich", None)
+    if channel_id == "github-radar" and callable(enrich):
+        try:
+            item = enrich(item)
+        except (OSError, RuntimeError, ValueError) as error:
+            LOGGER.warning("Could not fetch README for %s: %s", item.get("title"), error)
+
     text = format_post(
         channel_id,
         item,

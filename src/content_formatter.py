@@ -129,6 +129,7 @@ def github_project_buttons(item: dict[str, Any]) -> dict[str, Any]:
 def format_github(item: dict[str, Any], channel_title: str) -> str:
     """Concise Persian photo caption (<=1024 chars) for GitHub Radar."""
     from src.persian_summary import persian_summary
+    from src.prompt_loader import load_channel_prompt
 
     project = required_text(item.get("title"), "item.title")
     raw_topics = _topics(item)

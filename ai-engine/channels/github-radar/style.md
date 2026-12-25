@@ -5,19 +5,22 @@ The AI model writes only the short explanatory paragraph. The Python formatter a
 ## Language and tone
 
 - Write in natural, fluent Persian.
-- Use a professional, friendly, informative tone.
-- Explain technical terms briefly in everyday Persian. Prefer concrete examples grounded in the README over vague claims.
-- Keep sentences short, clear, and readable on a phone, but provide enough detail for a reader to understand the project without opening the README.
-- Avoid exaggerated adjectives, clickbait, and marketing language.
+- Use a casual, warm, friendly tone, like a knowledgeable friend sharing a useful discovery.
+- Keep the wording simple enough for readers who are not programmers.
+- Explain technical terms briefly in everyday Persian.
+- Prefer concrete examples grounded in the README over vague claims.
+- Avoid exaggerated adjectives, clickbait, sales language, and formal academic phrasing.
 - Use the exact project or technology name in English when necessary.
 - Do not translate proper names.
 
 ## Model output
 
-- Four to six informative Persian sentences in one paragraph.
-- Aim for 450–650 characters; never exceed 650 characters.
-- Explain what the project is, what problem it solves, how its main features work in practice, and who can benefit.
-- Mention only facts supported by the supplied repository data.
+- Six to eight short, informative Persian sentences in one paragraph.
+- Aim for 500–700 characters; never exceed 700 characters.
+- Keep the post roughly half the length of a long project explanation.
+- Explain what the project does, its main practical capabilities, one short use example, and who may benefit.
+- Mention only facts supported by repository evidence.
+- Do not repeat stars, forks, language, license, URL, or hashtags; the formatter adds them.
 - No heading, list, emoji, hashtag, URL, Markdown, HTML, or preamble.
 - If evidence is insufficient, output exactly INSUFFICIENT.
 

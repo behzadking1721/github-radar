@@ -169,7 +169,7 @@ class OrcaRouterSummaryProvider(OpenAICompatibleSummaryProvider):
 
     name = "orcarouter"
     endpoint = "https://api.orcarouter.ai/v1/chat/completions"
-    default_model = "deepseek/deepseek-v4.1-flash-1214-free"
+    default_model = "z-ai/glm-5.3-flash-free"
 
 
 def _gemini_content(result: dict[str, Any]) -> str | None:

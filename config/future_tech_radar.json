@@ -1,0 +1,14 @@
+{
+  "id": "future-tech-radar",
+  "enabled": true,
+  "title": "🚀 Future Tech Radar",
+  "chat_id_env": "FUTURE_TECH_RADAR_CHAT_ID",
+  "collector": {
+    "type": "github_search",
+    "query": "stars:>100 topic:ai-agent",
+    "per_page": 30,
+    "require_license": true
+  },
+  "style": "practical",
+  "max_post_chars": 3900
+}

@@ -1,0 +1,15 @@
+{
+  "id": "free-api-radar",
+  "enabled": true,
+  "title": "🆓 Free API Radar",
+  "chat_id_env": "FREE_API_RADAR_CHAT_ID",
+  "collector": {
+    "type": "github_api_projects",
+    "query": "topic:api topic:self-hosted stars:>50",
+    "per_page": 30,
+    "require_license": true,
+    "verified_catalog": "config/verified_apis.json"
+  },
+  "style": "cautious",
+  "max_post_chars": 3900
+}

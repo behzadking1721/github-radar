@@ -119,7 +119,6 @@ def format_github(item: dict[str, Any], channel_title: str) -> str:
         lines.extend([
             "⚙️ چه کاری انجام می‌دهد؟",
             "README قابل دریافت نبود؛ بنابراین فعلاً فقط می‌توان گفت:",
-            f"• توضیح سازنده: {description}",
             "• کاربرد دقیق و امکانات عملی هنوز از مستندات قابل تأیید نیست.",
         ])
 

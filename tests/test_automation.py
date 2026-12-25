@@ -126,7 +126,10 @@ class AutomationTests(unittest.TestCase):
             with self.subTest(channel=channel):
                 text = format_post(channel, repo, "عنوان کانال")
                 self.assertIn("&lt;tag&gt; &amp; details.", text)
-                self.assertIn('<a href="https://github.com/example/project">', text)
+                if channel == "github-radar":
+                    self.assertIn("https://github.com/example/project", text.splitlines()[1])
+                else:
+                    self.assertIn('<a href="https://github.com/example/project">', text)
                 self.assertLessEqual(len(text), 3900)
         api_text = format_post("free-api-radar", repo, "عنوان کانال")
         self.assertIn("Pricing or free-tier limits could not be verified.", api_text)
@@ -145,7 +148,7 @@ class AutomationTests(unittest.TestCase):
             "topics": ["automation", "agents"],
         }
         text = format_post("github-radar", repo, "GitHub Radar")
-        self.assertTrue(text.startswith('<b>🔎 <a href="https://github.com/example/project">example/project</a></b>'))
+        self.assertTrue(text.startswith("<b>🔎 example/project</b>\\nhttps://github.com/example/project"))
         self.assertIn("📝 معرفی پروژه:", text)
         self.assertIn("⚙️ چه کاری انجام می‌دهد؟", text)
         self.assertIn("🎯 مناسب چه کسانی است؟", text)

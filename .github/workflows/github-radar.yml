@@ -45,7 +45,7 @@ jobs:
           ZAI_API_KEY: ${{ secrets.ZAI_API_KEY }}
           ZAI_MODEL: ${{ vars.ZAI_MODEL || 'glm-4.7-flash' }}
           ORCAROUTER_API_KEY: ${{ secrets.ORCAROUTER_API_KEY }}
-          ORCAROUTER_MODEL: ${{ vars.ORCAROUTER_MODEL || 'deepseek/deepseek-v4.1-flash-1214-free' }}
+          ORCAROUTER_MODEL: z-ai/glm-5.3-flash-free
         run: |
           args=(--channel github-radar)
           if [[ "$GITHUB_EVENT_NAME" == "workflow_dispatch" && "$DRY_RUN" == "true" ]]; then

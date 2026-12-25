@@ -12,13 +12,16 @@
     "require_license": false
   },
   "editorial": {
-    "style": "professional",
+    "style": "friendly",
     "max_post_chars": 1024,
     "include_repository_url": true,
     "include_unverified_statistics": false,
     "require_fact_check": true,
     "require_duplicate_check": true,
-    "require_quality_approval": true
+    "require_quality_approval": true,
+    "summary_sentences": "6-8",
+    "summary_target_chars": "500-700",
+    "summary_max_chars": 700
   },
   "publishing": {
     "posts_per_day_target": 3,
@@ -36,5 +39,38 @@
     "examples.md"
   ],
   "operational_config_reference": "../../../config/github_radar.json",
-  "notes": "Prompt-profile reference only. Runtime loading is not implemented in this phase. Existing scheduled Telegram publishing remains controlled by the current GitHub Actions workflow."
+  "notes": "Prompt profile for GitHub Radar. Keep the existing scheduled publishing workflow unchanged. Animated emoji packs are approved; runtime custom-emoji IDs still need to be resolved before they can be rendered in Telegram posts.",
+  "visual_identity": {
+    "approved_animated_emoji_packs": [
+      {
+        "name": "R2-DOG2Emoji",
+        "url": "https://t.me/addemoji/R2DOG2Emoji",
+        "use_for": [
+          "AI",
+          "robotics",
+          "assistants"
+        ]
+      },
+      {
+        "name": "ApplicationEmoji",
+        "url": "https://t.me/addemoji/ApplicationEmoji",
+        "use_for": [
+          "apps",
+          "software",
+          "coding"
+        ]
+      },
+      {
+        "name": "LoadingStatusByTimDesign",
+        "url": "https://t.me/addemoji/LoadingStatusByTimDesign",
+        "use_for": [
+          "processing",
+          "automation",
+          "status"
+        ]
+      }
+    ],
+    "max_animated_custom_emojis_per_post": 3,
+    "selection_rule": "Use only context-relevant animated custom emojis; avoid clutter. Resolve Telegram custom_emoji_id values before enabling runtime rendering."
+  }
 }

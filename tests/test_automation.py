@@ -10,7 +10,7 @@ from unittest.mock import patch
 
 from src.api_collector import load_verified_apis
 from src.content_formatter import format_post, github_project_buttons, github_project_image_url
-from src.persian_summary import CloudflareWorkersAIProvider, fallback_persian_summary, validate_persian_summary
+from src.persian_summary import GroqSummaryProvider, OpenRouterSummaryProvider, fallback_persian_summary, persian_summary, providers_from_env, validate_persian_summary
 from src.duplicate_checker import DuplicateChecker
 from src.github_collector import GitHubCollector
 from src.schedule import tehran_time_to_utc_hour_minute
@@ -168,19 +168,59 @@ class AutomationTests(unittest.TestCase):
         self.assertIn("مستندات رسمی", summary)
         self.assertNotIn("useful", summary)
 
-    def test_cloudflare_provider_request(self):
-        seen = {}
+    def test_groq_and_openrouter_provider_requests(self):
+        seen = []
+
         def opener(request, timeout):
-            seen["url"] = request.full_url
-            seen["payload"] = json.loads(request.data)
-            seen["auth"] = request.headers.get("Authorization")
+            seen.append({
+                "url": request.full_url,
+                "payload": json.loads(request.data),
+                "auth": request.headers.get("Authorization"),
+                "timeout": timeout,
+            })
             body = {"choices": [{"message": {"content": "این پروژه برای خودکارکردن کارهای تکراری ساخته شده و به توسعه‌دهندگان کمک می‌کند زمان کمتری صرف کارهای دستی کنند."}}]}
             return Response(json.dumps(body).encode())
-        summary = CloudflareWorkersAIProvider("account123", "test-token", opener=opener).summarize({"title": "example/project", "description": "Automation"})
+
+        item = {"title": "example/project", "description": "Automation"}
+        summary = GroqSummaryProvider("groq-test-key", opener=opener).summarize(item)
         self.assertIn("خودکارکردن", summary)
-        self.assertEqual(seen["url"], "https://api.cloudflare.com/client/v4/accounts/account123/ai/run/@cf/google/gemma-4-26b-a4b-it")
-        self.assertIn("messages", seen["payload"])
-        self.assertEqual(seen["auth"], "Bearer test-token")
+        self.assertEqual(seen[-1]["url"], "https://api.groq.com/openai/v1/chat/completions")
+        self.assertEqual(seen[-1]["payload"]["model"], "openai/gpt-oss-20b")
+        self.assertEqual(seen[-1]["payload"]["reasoning_effort"], "low")
+        self.assertEqual(seen[-1]["auth"], "Bearer " + "groq-test-key")
+        self.assertEqual(seen[-1]["timeout"], 20)
+
+        summary = OpenRouterSummaryProvider("openrouter-test-key", opener=opener).summarize(item)
+        self.assertIn("خودکارکردن", summary)
+        self.assertEqual(seen[-1]["url"], "https://openrouter.ai/api/v1/chat/completions")
+        self.assertEqual(seen[-1]["payload"]["model"], "openrouter/free")
+        self.assertEqual(seen[-1]["auth"], "Bearer " + "openrouter-test-key")
+
+    def test_persian_summary_provider_order_and_fallback(self):
+        providers = providers_from_env({
+            "PERSIAN_SUMMARY_PROVIDER": "auto",
+            "GROQ_API_KEY": "groq-test-key",
+            "OPENROUTER_API_KEY": "openrouter-test-key",
+        })
+        self.assertEqual([provider.name for provider in providers], ["groq", "openrouter"])
+        self.assertEqual(providers_from_env({"PERSIAN_SUMMARY_PROVIDER": "none"}), [])
+
+        class FailingProvider:
+            name = "failing"
+
+            def summarize(self, _item):
+                raise OSError("mock failure")
+
+        class PersianProvider:
+            name = "persian"
+
+            def summarize(self, _item):
+                return "این پروژه برای خودکارکردن کارهای تکراری ساخته شده و به توسعه‌دهندگان کمک می‌کند زمان کمتری صرف کارهای دستی کنند."
+
+        item = {"title": "example/project", "description": "Automation", "topics": ["automation"], "language": "Python"}
+        # The chain must skip failures and use the first valid summary.
+        self.assertIn("خودکارکردن", persian_summary(item, [FailingProvider(), PersianProvider()]))
+        self.assertIn("مستندات رسمی", persian_summary(item, [FailingProvider()]))
 
     def test_telegram_sender_send_photo_with_buttons(self):
         seen = {}

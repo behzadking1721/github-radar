@@ -65,14 +65,14 @@ def validate_persian_summary(value: Any) -> str | None:
     return text
 
 
-def _post_json(url: str, payload: dict[str, Any], headers: dict[str, str], opener: Callable[..., Any]) -> dict[str, Any]:
+def _post_json(url: str, payload: dict[str, Any], headers: dict[str, str], opener: Callable[..., Any], timeout: float = 20) -> dict[str, Any]:
     request = Request(
         url,
         data=json.dumps(payload, ensure_ascii=False).encode("utf-8"),
         headers={"Content-Type": "application/json", **headers},
         method="POST",
     )
-    with opener(request, timeout=30) as response:
+    with opener(request, timeout=timeout) as response:
         result = json.loads(response.read().decode("utf-8"))
     if not isinstance(result, dict):
         raise ValueError("AI provider returned an invalid response")
@@ -85,49 +85,74 @@ def _chat_content(result: dict[str, Any]) -> str | None:
         message = choices[0].get("message") if isinstance(choices[0], dict) else None
         if isinstance(message, dict) and isinstance(message.get("content"), str):
             return message["content"]
-    # Cloudflare's classic /ai/run response shape.
-    inner = result.get("result")
-    if isinstance(inner, dict) and isinstance(inner.get("response"), str):
-        return inner["response"]
     return None
 
 
-class CloudflareWorkersAIProvider:
-    """Optional free-tier provider; needs account id + Workers AI token secrets."""
+class OpenAICompatibleSummaryProvider:
+    """Small adapter shared by Groq and OpenRouter chat-completions APIs."""
 
-    name = "cloudflare-workers-ai"
+    name = "openai-compatible"
+    endpoint = ""
+    default_model = ""
 
     def __init__(
         self,
-        account_id: str,
-        token: str,
-        model: str = "@cf/google/gemma-4-26b-a4b-it",
+        api_key: str,
+        model: str = "",
         opener: Callable[..., Any] = urlopen,
+        timeout: float = 20,
     ):
-        self.account_id = account_id.strip()
-        self.token = token.strip()
-        self.model = model.strip() or "@cf/google/gemma-4-26b-a4b-it"
+        self.api_key = api_key.strip()
+        self.model = model.strip() or self.default_model
         self.opener = opener
+        self.timeout = timeout
+
+    def _payload(self, item: dict[str, Any]) -> dict[str, Any]:
+        return {
+            "model": self.model,
+            "messages": [
+                {"role": "system", "content": SYSTEM_PROMPT},
+                {"role": "user", "content": _source_text(item)},
+            ],
+            "temperature": 0.2,
+            "max_tokens": 420,
+        }
 
     def summarize(self, item: dict[str, Any]) -> str | None:
-        if not self.account_id or not self.token:
+        if not self.api_key:
             return None
         result = _post_json(
-            f"https://api.cloudflare.com/client/v4/accounts/{self.account_id}/ai/run/{self.model}",
-            {
-                "messages": [
-                    {"role": "system", "content": SYSTEM_PROMPT},
-                    {"role": "user", "content": _source_text(item)},
-                ],
-                "temperature": 0.2,
-                "max_tokens": 420,
-                "chat_template_kwargs": {"enable_thinking": False},
-                "reasoning_effort": "low",
-            },
-            {"Authorization": f"Bearer {self.token}"},
+            self.endpoint,
+            self._payload(item),
+            {"Authorization": f"Bearer {self.api_key}"},
             self.opener,
+            timeout=self.timeout,
         )
         return validate_persian_summary(_chat_content(result))
+
+
+class GroqSummaryProvider(OpenAICompatibleSummaryProvider):
+    """Primary provider. Free-plan quota is separate from Cloudflare."""
+
+    name = "groq"
+    endpoint = "https://api.groq.com/openai/v1/chat/completions"
+    default_model = "openai/gpt-oss-20b"
+
+    def _payload(self, item: dict[str, Any]) -> dict[str, Any]:
+        payload = super()._payload(item)
+        # GPT-OSS is a reasoning model; keep the small caption request cheap
+        # and leave enough room for the visible Persian answer.
+        if self.model.startswith("openai/gpt-oss"):
+            payload["reasoning_effort"] = "low"
+        return payload
+
+
+class OpenRouterSummaryProvider(OpenAICompatibleSummaryProvider):
+    """Fallback provider using OpenRouter's free-model router by default."""
+
+    name = "openrouter"
+    endpoint = "https://openrouter.ai/api/v1/chat/completions"
+    default_model = "openrouter/free"
 
 
 def fallback_persian_summary(item: dict[str, Any]) -> str:
@@ -161,13 +186,24 @@ def providers_from_env(env: dict[str, str] | None = None) -> list[SummaryProvide
     mode = str(values.get("PERSIAN_SUMMARY_PROVIDER") or "auto").strip().lower()
     if mode in {"none", "off", "fallback"}:
         return []
-    # GitHub Models was retired on 2026-07-30, so Cloudflare Workers AI is
-    # the free provider. Without its secrets, the safe Persian fallback runs.
-    return [CloudflareWorkersAIProvider(
-        str(values.get("CLOUDFLARE_ACCOUNT_ID") or ""),
-        str(values.get("CLOUDFLARE_API_TOKEN") or values.get("CLOUDFLARE_WORKERS_AI_TOKEN") or ""),
-        str(values.get("CLOUDFLARE_WORKERS_AI_MODEL") or "@cf/google/gemma-4-26b-a4b-it"),
-    )]
+
+    groq = GroqSummaryProvider(
+        str(values.get("GROQ_API_KEY") or ""),
+        str(values.get("GROQ_MODEL") or ""),
+    )
+    openrouter = OpenRouterSummaryProvider(
+        str(values.get("OPENROUTER_API_KEY") or ""),
+        str(values.get("OPENROUTER_MODEL") or ""),
+    )
+    if mode == "groq":
+        return [groq]
+    if mode == "openrouter":
+        return [openrouter]
+    # Auto (and any unknown value) is deliberately safe: Groq first,
+    # OpenRouter second, then the metadata-only Persian template. Cloudflare
+    # Workers AI is not used by this project; its quota is reserved elsewhere.
+    return [groq, openrouter]
+
 
 def persian_summary(item: dict[str, Any], providers: list[SummaryProvider] | None = None) -> str:
     for provider in providers_from_env() if providers is None else providers:

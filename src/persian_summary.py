@@ -156,6 +156,14 @@ class OpenRouterSummaryProvider(OpenAICompatibleSummaryProvider):
     default_model = "openrouter/free"
 
 
+class ZaiSummaryProvider(OpenAICompatibleSummaryProvider):
+    """Fallback provider using Z.ai's OpenAI-compatible GLM API."""
+
+    name = "zai"
+    endpoint = "https://api.z.ai/api/paas/v4/chat/completions"
+    default_model = "glm-4.7-flash"
+
+
 def _gemini_content(result: dict[str, Any]) -> str | None:
     candidates = result.get("candidates")
     if not isinstance(candidates, list) or not candidates:
@@ -268,6 +276,10 @@ def providers_from_env(env: dict[str, str] | None = None) -> list[SummaryProvide
         str(values.get("OPENROUTER_API_KEY") or ""),
         str(values.get("OPENROUTER_MODEL") or ""),
     )
+    zai = ZaiSummaryProvider(
+        str(values.get("ZAI_API_KEY") or ""),
+        str(values.get("ZAI_MODEL") or ""),
+    )
     gemini = GeminiSummaryProvider(
         str(values.get("GEMINI_API_KEY") or ""),
         str(values.get("GEMINI_MODEL") or ""),
@@ -278,11 +290,11 @@ def providers_from_env(env: dict[str, str] | None = None) -> list[SummaryProvide
         return [openrouter]
     if mode == "gemini":
         return [gemini]
+    if mode == "zai":
+        return [zai]
     # Auto (and any unknown value) is deliberately safe: Groq first,
-    # OpenRouter second, Gemini third, then the metadata-only Persian
-    # template. Cloudflare Workers AI is not used by this project; its quota
-    # is reserved elsewhere.
-    return [groq, openrouter, gemini]
+    # OpenRouter second, Gemini third, Z.ai fourth, then metadata fallback.
+    return [groq, openrouter, gemini, zai]
 
 
 def _http_error_category(status: int) -> str:

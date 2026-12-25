@@ -1,15 +1,16 @@
 # GitHub Radar — Channel Task Prompt
 
-Analyze the supplied GitHub repository evidence and produce the short Persian explanation used inside the GitHub Radar Telegram caption.
+Analyze the supplied GitHub repository evidence and produce a detailed but easy-to-read Persian explanation used inside the GitHub Radar Telegram caption.
 
 ## Task
 
-1. Identify the main problem the project addresses.
-2. Explain what it does in plain Persian.
-3. Describe one practical use or intended audience only when supported by the supplied evidence.
-4. Mention a verified feature only if it materially improves the explanation.
-5. Do not repeat metadata fields that the application adds separately, such as stars, forks, language, license, hashtags, and repository link.
-6. Follow all shared research, fact-checking, and quality-control rules.
+1. Start by explaining in very simple Persian what the project is and what problem it solves.
+2. Explain how it works or what a user can actually do with it, using concrete details from the supplied README and repository evidence.
+3. Describe two or three important capabilities when they are verified; explain technical terms in everyday language.
+4. Give one realistic example of how someone might use it and identify who may benefit, only when supported by the evidence.
+5. Mention an important limitation or requirement only when it is clearly documented and useful to readers.
+6. Do not repeat metadata fields that the application adds separately, such as stars, forks, language, license, hashtags, and repository link.
+7. Follow all shared research, fact-checking, and quality-control rules.
 
 ## Content boundaries
 
@@ -23,4 +24,4 @@ Analyze the supplied GitHub repository evidence and produce the short Persian ex
 
 ## Exact output format
 
-Return only 2 or 3 concise Persian sentences, maximum 420 characters. No title, bullets, hashtags, links, Markdown, HTML, or notes. The Python formatter adds the rest of the Telegram post.
+Return one clear Persian paragraph of 4 to 6 informative sentences, usually 450 to 650 characters and never more than 650 characters. Prefer useful explanation over filler. No title, bullets, hashtags, links, Markdown, HTML, or notes. The Python formatter adds the rest of the Telegram post. No title, bullets, hashtags, links, Markdown, HTML, or notes. The Python formatter adds the rest of the Telegram post.

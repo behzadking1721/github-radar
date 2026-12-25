@@ -34,7 +34,7 @@ class TelegramSender:
         self,
         chat_id: str,
         text: str,
-        disable_web_page_preview: bool = True,
+        disable_web_page_preview: bool = False,
     ) -> dict[str, Any]:
         if not chat_id.strip():
             raise ValueError("Telegram channel ID is missing")

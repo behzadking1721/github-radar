@@ -43,11 +43,51 @@ def _license_text(value: Any) -> str:
     return _escape(value, 100)
 
 
+def _readme_evidence(readme: Any) -> list[str]:
+    if not isinstance(readme, str) or not readme.strip():
+        return []
+    import re
+
+    text = readme.replace("\\r", "")
+    text = re.sub(r"<[^>]+>", " ", text)
+    text = re.sub(r"!\\[[^]]*\\]\\([^)]*\\)", " ", text)
+    text = re.sub(r"\\[([^]]+)\\]\\([^)]*\\)", r"\\1", text)
+    text = re.sub(r"`{1,3}[^\n`]*`{1,3}", " ", text)
+    text = re.sub(r"^\\s*\\[!?[^]]*\\]:.*$", "", text, flags=re.MULTILINE)
+    paragraphs = []
+    for block in re.split(r"\\n\\s*\\n", text):
+        block = re.sub(r"^#{1,6}\\s*", "", block.strip(), flags=re.MULTILINE)
+        block = re.sub(r"^[-*+>]\\s*", "", block, flags=re.MULTILINE)
+        block = re.sub(r"\\s+", " ", block).strip(" -*|")
+        if len(block) >= 45 and not block.startswith(("http", "<")):
+            paragraphs.append(block)
+    # Skip the short tagline when the README contains a more informative overview.
+    return paragraphs[:4]
+
+
+def _practical_readme_summary(readme: Any, description: str) -> str:
+    source = (str(readme or "") + " " + description).lower()
+    if any(term in source for term in ("integration platform", "third-party api", "third party api", "oauth", "webhooks")):
+        return (
+            "این پروژه نقش یک لایهٔ اتصال میان نرم‌افزارها و سرویس‌های مختلف را دارد؛ "
+            "هدفش کم‌کردن کدنویسی جداگانه برای اتصال هر سرویس است."
+        )
+    if any(term in source for term in ("orchestrate", "multi-agent", "multiple agents", "coding agents")):
+        return (
+            "این پروژه برای هماهنگ‌کردن چند عامل هوش مصنوعی در یک فرایند کاری ساخته شده است؛ "
+            "جزئیات شیوهٔ اجرا و ابزارهای پشتیبانی‌شده باید از مستندات بررسی شود."
+        )
+    if any(term in source for term in ("workflow automation", "automate workflows", "automation platform")):
+        return "این پروژه فرایندهای تکراری را به گردش‌کارهای خودکار تبدیل می‌کند."
+    if any(term in source for term in ("database", "postgresql", "sqlite", "mysql")):
+        return "پروژه در حوزهٔ ذخیره‌سازی یا مدیریت داده قرار دارد؛ نوع دقیق کاربرد را توضیحات README مشخص می‌کند."
+    return "README جزئیات بیشتری از معرفی کوتاه GitHub ارائه می‌کند؛ گزیدهٔ مستندات رسمی در ادامه آمده است."
+
+
 def format_github(item: dict[str, Any], channel_title: str) -> str:
     description = _escape(required_text(item.get("description"), "item.description"))
     raw_topics = _topics(item)
-    topics = "، ".join(_escape(topic, 60) for topic in raw_topics) if raw_topics else UNKNOWN
-    topic_text = "، ".join(raw_topics[:5]) if raw_topics else ""
+    topics = "، ".join(_escape(topic, 60) for topic in raw_topics[:6]) if raw_topics else UNKNOWN
     language = _escape(item.get("language") or UNKNOWN, 100)
     stats = []
     for key, label in (("stars", "ستاره"), ("forks", "انشعاب")):
@@ -55,45 +95,50 @@ def format_github(item: dict[str, Any], channel_title: str) -> str:
         if isinstance(value, int) and value >= 0:
             stats.append(f"{label}: {value:,}")
 
-    # The collector currently uses GitHub search metadata only. Keep interpretations
-    # explicitly qualified until README/documentation evidence is collected.
-    interpretation = (
-        f"از توضیح سازنده و برچسب‌های مخزن، پروژه در حوزهٔ «{_escape(topic_text, 240)}» قرار می‌گیرد."
-        if topic_text
-        else "بر اساس توضیح کوتاه سازنده، کاربرد دقیق هنوز به‌طور مستقل قابل تشخیص نیست."
-    )
-    suitable = (
-        f"احتمالاً برای توسعه‌دهندگان یا افرادی مناسب است که با موضوعات «{_escape(topic_text, 240)}» کار می‌کنند."
-        if topic_text
-        else "مخاطب هدف از اطلاعات فعلی GitHub مشخص نیست."
-    )
-
-    # Make the repository name itself the first, prominent, clickable element.
     project = required_text(item.get("title"), "item.title")
     project_link = _link(project, required_text(item.get("url"), "item.url"))
-    return "\n".join(
-        [
-            f"<b>🔎 {project_link}</b>",
+    evidence = _readme_evidence(item.get("readme_text"))
+    lines = [
+        f"<b>🔎 {project_link}</b>",
+        "",
+        f"<b>{_escape(channel_title, 100)}</b>",
+        "",
+        "📝 معرفی:",
+        description,
+        "",
+    ]
+    if evidence:
+        lines.extend([
+            "⚙️ این پروژه چه کاری انجام می‌دهد؟",
+            _practical_readme_summary(item.get("readme_text"), description),
             "",
-            f"<b>{_escape(channel_title, 100)}</b>",
-            "",
-            "📝 معرفی پروژه:",
-            description,
-            "",
-            "⚙️ چه کاری انجام می‌دهد؟",
-            interpretation,
-            "این برداشت اولیه است؛ برای توضیح دقیق قابلیت‌ها باید README و نمونه‌های رسمی پروژه بررسی شوند.",
-            "",
-            "🎯 مناسب چه کسانی است؟",
-            suitable,
-            "",
-            f"🛠 زبان برنامه‌نویسی: {language}",
-            f"📄 مجوز: {_license_text(item.get('license'))}",
-            f"🧩 موضوعات GitHub: {topics}",
-            f"⭐ آمار: {_escape(' | '.join(stats) if stats else UNKNOWN, 120)}",
-            f"🔗 لینک مخزن: {_repo_link(item)}",
-        ]
-    )
+            "📖 نکته‌های مستندات رسمی (README):",
+        ])
+        lines.extend(f"• {_escape(paragraph, 420)}" for paragraph in evidence[:3])
+    else:
+        lines.extend([
+            "⚙️ کاربرد پروژه:",
+            "README قابل دریافت نبود؛ بنابراین فعلاً فقط می‌توان گفت:",
+            f"• توضیح سازنده: {description}",
+            "• کاربرد دقیق و امکانات عملی هنوز از مستندات قابل تأیید نیست.",
+        ])
+
+    lines.extend([
+        "",
+        "🎯 مناسب چه کسانی است؟",
+        (
+            "توسعه‌دهندگانی که به اتصال سرویس‌ها و APIهای مختلف، ساخت ابزارهای یکپارچه یا عامل‌های هوش مصنوعی نیاز دارند."
+            if any(term in (str(item.get("readme_text", "")) + description).lower()
+                   for term in ("integration", "api", "agent"))
+            else "مخاطب هدف را باید با توجه به نمونه‌ها و مستندات رسمی پروژه مشخص کرد."
+        ),
+        "",
+        f"🛠 زبان: {language}",
+        f"📄 مجوز: {_license_text(item.get('license'))}",
+        f"🧩 برچسب‌ها: {topics}",
+        f"⭐ آمار GitHub: {_escape(' | '.join(stats) if stats else UNKNOWN, 120)}",
+    ])
+    return "\\n".join(lines)
 
 
 def format_api(item: dict[str, Any], channel_title: str) -> str:

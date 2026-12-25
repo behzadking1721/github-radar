@@ -70,6 +70,46 @@ class AutomationTests(unittest.TestCase):
         self.assertEqual(items[0]["license"], "MIT")
         self.assertIn("api.github.com/search/repositories", calls[0])
 
+    def test_github_collector_fetches_readme_only_when_enrich_is_called(self):
+        import base64
+
+        readme = "# Demo\\n\\nA detailed project overview explaining what it does and who can use it."
+        calls = []
+
+        def fetch(url):
+            calls.append(url)
+            return {"content": base64.b64encode(readme.encode()).decode()}
+
+        collector = GitHubCollector({"query": "topic:python"}, fetch)
+        item = {"title": "example/project"}
+        collector.enrich(item)
+        self.assertIn("A detailed project overview", item["readme_text"])
+        self.assertIn("/repos/example/project/readme", calls[0])
+
+    def test_github_formatter_uses_readme_evidence(self):
+        repo = {
+            "id": "corsairdev/corsair",
+            "title": "corsairdev/corsair",
+            "url": "https://github.com/corsairdev/corsair",
+            "description": "Connect your users to their apps",
+            "language": "TypeScript",
+            "license": "Apache-2.0",
+            "stars": 15548,
+            "forks": 762,
+            "topics": ["agents", "api-integration"],
+            "readme_text": (
+                "Corsair is a fully-featured product integration platform with a seamless DX. "
+                "Build anything, from an agent working across all your integrations to a "
+                "multi-tenant dashboard for your users to connect to anything.\\n\\n"
+                "Most agent integration tools are MCP-only. Corsair is built on a REST API, "
+                "so the same integration layer works for agents, backend services, and dashboards."
+            ),
+        }
+        text = format_post("github-radar", repo, "GitHub Radar")
+        self.assertIn("لایهٔ اتصال میان نرم‌افزارها و سرویس‌های مختلف", text)
+        self.assertIn("REST API", text)
+        self.assertNotIn("از توضیح سازنده و برچسب‌های مخزن", text)
+
     def test_each_channel_formats_safe_persian_html(self):
         repo = {
             "id": "example/project",

@@ -48,17 +48,17 @@ def _readme_evidence(readme: Any) -> list[str]:
         return []
     import re
 
-    text = readme.replace("\\r", "")
+    text = readme.replace("\r", "")
     text = re.sub(r"<[^>]+>", " ", text)
-    text = re.sub(r"!\\[[^]]*\\]\\([^)]*\\)", " ", text)
-    text = re.sub(r"\\[([^]]+)\\]\\([^)]*\\)", r"\\1", text)
+    text = re.sub(r"!\[[^]]*\]\([^)]*\)", " ", text)
+    text = re.sub(r"\[([^]]+)\]\([^)]*\)", r"\1", text)
     text = re.sub(r"`{1,3}[^\n`]*`{1,3}", " ", text)
-    text = re.sub(r"^\\s*\\[!?[^]]*\\]:.*$", "", text, flags=re.MULTILINE)
+    text = re.sub(r"^\s*\[!?[^]]*\]:.*$", "", text, flags=re.MULTILINE)
     paragraphs = []
-    for block in re.split(r"\\n\\s*\\n", text):
-        block = re.sub(r"^#{1,6}\\s*", "", block.strip(), flags=re.MULTILINE)
-        block = re.sub(r"^[-*+>]\\s*", "", block, flags=re.MULTILINE)
-        block = re.sub(r"\\s+", " ", block).strip(" -*|")
+    for block in re.split(r"\n\s*\n", text):
+        block = re.sub(r"^#{1,6}\s*", "", block.strip(), flags=re.MULTILINE)
+        block = re.sub(r"^[-*+>]\s*", "", block, flags=re.MULTILINE)
+        block = re.sub(r"\s+", " ", block).strip(" -*|")
         if len(block) >= 45 and not block.startswith(("http", "<")):
             paragraphs.append(block)
     # Skip the short tagline when the README contains a more informative overview.
@@ -138,7 +138,7 @@ def format_github(item: dict[str, Any], channel_title: str) -> str:
         f"🧩 برچسب‌ها: {topics}",
         f"⭐ آمار GitHub: {_escape(' | '.join(stats) if stats else UNKNOWN, 120)}",
     ])
-    return "\\n".join(lines)
+    return "\n".join(lines)
 
 
 def format_api(item: dict[str, Any], channel_title: str) -> str:

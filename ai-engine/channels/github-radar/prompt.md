@@ -24,4 +24,4 @@ Analyze the supplied GitHub repository evidence and produce a detailed but easy-
 
 ## Exact output format
 
-Return one clear Persian paragraph of 4 to 6 informative sentences, usually 450 to 650 characters and never more than 650 characters. Prefer useful explanation over filler. No title, bullets, hashtags, links, Markdown, HTML, or notes. The Python formatter adds the rest of the Telegram post. No title, bullets, hashtags, links, Markdown, HTML, or notes. The Python formatter adds the rest of the Telegram post.
+Return one clear Persian paragraph of 4 to 6 informative sentences, usually 450 to 650 characters and never more than 650 characters. Prefer useful explanation over filler. Do not add a title, bullets, hashtags, links, Markdown, HTML, or notes; the Python formatter adds the rest of the Telegram post. No title, bullets, hashtags, links, Markdown, HTML, or notes. The Python formatter adds the rest of the Telegram post.

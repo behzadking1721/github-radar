@@ -6,6 +6,7 @@ import os
 import re
 from typing import Any, Callable, Protocol
 from urllib.error import HTTPError, URLError
+from urllib.parse import quote
 from urllib.request import Request, urlopen
 
 LOGGER = logging.getLogger("github_radar.persian_summary")
@@ -155,6 +156,78 @@ class OpenRouterSummaryProvider(OpenAICompatibleSummaryProvider):
     default_model = "openrouter/free"
 
 
+def _gemini_content(result: dict[str, Any]) -> str | None:
+    candidates = result.get("candidates")
+    if not isinstance(candidates, list) or not candidates:
+        return None
+    first = candidates[0]
+    content = first.get("content") if isinstance(first, dict) else None
+    parts = content.get("parts") if isinstance(content, dict) else None
+    if not isinstance(parts, list):
+        return None
+    texts = [
+        part["text"]
+        for part in parts
+        if isinstance(part, dict) and isinstance(part.get("text"), str)
+    ]
+    return "".join(texts) or None
+
+
+class GeminiSummaryProvider:
+    """Third fallback using Google's official Gemini generateContent API."""
+
+    name = "gemini"
+    default_model = "gemini-3.5-flash-lite"
+
+    def __init__(
+        self,
+        api_key: str,
+        model: str = "",
+        opener: Callable[..., Any] = urlopen,
+        timeout: float = 20,
+    ):
+        self.api_key = api_key.strip()
+        selected_model = model.strip() or self.default_model
+        # Accept both "gemini-..." and the ListModels form "models/gemini-...".
+        self.model = selected_model.removeprefix("models/")
+        self.opener = opener
+        self.timeout = timeout
+
+    @property
+    def endpoint(self) -> str:
+        model = quote(self.model, safe="-._~")
+        return (
+            "https://generativelanguage.googleapis.com/v1beta/models/"
+            f"{model}:generateContent"
+        )
+
+    def summarize(self, item: dict[str, Any]) -> str | None:
+        if not self.api_key:
+            return None
+        payload = {
+            "systemInstruction": {"parts": [{"text": SYSTEM_PROMPT}]},
+            "contents": [
+                {
+                    "role": "user",
+                    "parts": [{"text": _source_text(item)}],
+                }
+            ],
+            "generationConfig": {
+                "temperature": 0.2,
+                "maxOutputTokens": 420,
+            },
+        }
+        result = _post_json(
+            self.endpoint,
+            payload,
+            # The key belongs in this header, never in the URL or logs.
+            {"x-goog-api-key": self.api_key},
+            self.opener,
+            timeout=self.timeout,
+        )
+        return validate_persian_summary(_gemini_content(result))
+
+
 def fallback_persian_summary(item: dict[str, Any]) -> str:
     """Safe Persian text from metadata only; never invents a use case."""
     topics = [str(topic).strip() for topic in item.get("topics") or [] if str(topic).strip()][:3]
@@ -195,35 +268,79 @@ def providers_from_env(env: dict[str, str] | None = None) -> list[SummaryProvide
         str(values.get("OPENROUTER_API_KEY") or ""),
         str(values.get("OPENROUTER_MODEL") or ""),
     )
+    gemini = GeminiSummaryProvider(
+        str(values.get("GEMINI_API_KEY") or ""),
+        str(values.get("GEMINI_MODEL") or ""),
+    )
     if mode == "groq":
         return [groq]
     if mode == "openrouter":
         return [openrouter]
+    if mode == "gemini":
+        return [gemini]
     # Auto (and any unknown value) is deliberately safe: Groq first,
-    # OpenRouter second, then the metadata-only Persian template. Cloudflare
-    # Workers AI is not used by this project; its quota is reserved elsewhere.
-    return [groq, openrouter]
+    # OpenRouter second, Gemini third, then the metadata-only Persian
+    # template. Cloudflare Workers AI is not used by this project; its quota
+    # is reserved elsewhere.
+    return [groq, openrouter, gemini]
+
+
+def _http_error_category(status: int) -> str:
+    if status in {401, 403}:
+        return "authentication_or_permission"
+    if status == 404:
+        return "model_not_found"
+    if status == 429:
+        return "quota_or_rate_limit"
+    if status >= 500:
+        return "provider_unavailable"
+    return "request_rejected"
 
 
 def persian_summary(item: dict[str, Any], providers: list[SummaryProvider] | None = None) -> str:
     for provider in providers_from_env() if providers is None else providers:
+        # Built-in providers expose api_key; an empty value means the secret
+        # was not wired/configured, which is different from a provider error.
+        if getattr(provider, "api_key", None) == "":
+            LOGGER.warning(
+                "Persian summary provider %s skipped: not_configured",
+                provider.name,
+            )
+            continue
         try:
             summary = provider.summarize(item)
         except HTTPError as error:
-            # Log only the HTTP status; never log request headers, keys, or response bodies.
+            # Log only a safe category/status; never headers, keys, or bodies.
             LOGGER.warning(
-                "Persian summary provider %s unavailable: HTTP %s",
+                "Persian summary provider %s unavailable: %s (HTTP %s)",
                 provider.name,
+                _http_error_category(error.code),
                 error.code,
             )
             continue
-        except (URLError, TimeoutError, OSError, ValueError, json.JSONDecodeError) as error:
-            LOGGER.warning("Persian summary provider %s unavailable: %s", provider.name, type(error).__name__)
+        except TimeoutError:
+            LOGGER.warning(
+                "Persian summary provider %s unavailable: timeout",
+                provider.name,
+            )
+            continue
+        except (URLError, OSError):
+            LOGGER.warning(
+                "Persian summary provider %s unavailable: network_error",
+                provider.name,
+            )
+            continue
+        except (ValueError, json.JSONDecodeError):
+            LOGGER.warning(
+                "Persian summary provider %s unavailable: invalid_response",
+                provider.name,
+            )
             continue
         if summary:
+            LOGGER.info("Persian summary provider %s succeeded", provider.name)
             return summary
         LOGGER.warning(
-            "Persian summary provider %s returned no valid Persian summary",
+            "Persian summary provider %s returned no valid Persian summary: invalid_or_non_persian_output",
             provider.name,
         )
     LOGGER.warning("No AI provider returned a valid Persian summary; using metadata fallback")

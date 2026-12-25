@@ -10,7 +10,7 @@ from unittest.mock import patch
 
 from src.api_collector import load_verified_apis
 from src.content_formatter import format_post, github_project_buttons, github_project_image_url
-from src.persian_summary import GroqSummaryProvider, OpenRouterSummaryProvider, fallback_persian_summary, persian_summary, providers_from_env, validate_persian_summary
+from src.persian_summary import GeminiSummaryProvider, GroqSummaryProvider, OpenRouterSummaryProvider, fallback_persian_summary, persian_summary, providers_from_env, validate_persian_summary
 from src.duplicate_checker import DuplicateChecker
 from src.github_collector import GitHubCollector
 from src.schedule import tehran_time_to_utc_hour_minute
@@ -168,17 +168,22 @@ class AutomationTests(unittest.TestCase):
         self.assertIn("مستندات رسمی", summary)
         self.assertNotIn("useful", summary)
 
-    def test_groq_and_openrouter_provider_requests(self):
+    def test_groq_openrouter_and_gemini_provider_requests(self):
         seen = []
+        persian = "این پروژه برای خودکارکردن کارهای تکراری ساخته شده و به توسعه‌دهندگان کمک می‌کند زمان کمتری صرف کارهای دستی کنند."
 
         def opener(request, timeout):
             seen.append({
                 "url": request.full_url,
                 "payload": json.loads(request.data),
                 "auth": request.headers.get("Authorization"),
+                "gemini_key": request.headers.get("X-goog-api-key"),
                 "timeout": timeout,
             })
-            body = {"choices": [{"message": {"content": "این پروژه برای خودکارکردن کارهای تکراری ساخته شده و به توسعه‌دهندگان کمک می‌کند زمان کمتری صرف کارهای دستی کنند."}}]}
+            if "generativelanguage.googleapis.com" in request.full_url:
+                body = {"candidates": [{"content": {"parts": [{"text": persian}]}}]}
+            else:
+                body = {"choices": [{"message": {"content": persian}}]}
             return Response(json.dumps(body).encode())
 
         item = {"title": "example/project", "description": "Automation"}
@@ -196,13 +201,34 @@ class AutomationTests(unittest.TestCase):
         self.assertEqual(seen[-1]["payload"]["model"], "openrouter/free")
         self.assertEqual(seen[-1]["auth"], "Bearer " + "openrouter-test-key")
 
+        summary = GeminiSummaryProvider("gemini-test-key", opener=opener).summarize(item)
+        self.assertIn("خودکارکردن", summary)
+        self.assertEqual(
+            seen[-1]["url"],
+            "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent",
+        )
+        self.assertNotIn("gemini-test-key", seen[-1]["url"])
+        self.assertEqual(seen[-1]["gemini_key"], "gemini-test-key")
+        self.assertEqual(seen[-1]["timeout"], 20)
+        self.assertIn("systemInstruction", seen[-1]["payload"])
+        self.assertEqual(seen[-1]["payload"]["generationConfig"]["maxOutputTokens"], 420)
+
     def test_persian_summary_provider_order_and_fallback(self):
         providers = providers_from_env({
             "PERSIAN_SUMMARY_PROVIDER": "auto",
             "GROQ_API_KEY": "groq-test-key",
             "OPENROUTER_API_KEY": "openrouter-test-key",
+            "GEMINI_API_KEY": "gemini-test-key",
         })
-        self.assertEqual([provider.name for provider in providers], ["groq", "openrouter"])
+        self.assertEqual(
+            [provider.name for provider in providers],
+            ["groq", "openrouter", "gemini"],
+        )
+        gemini_only = providers_from_env({
+            "PERSIAN_SUMMARY_PROVIDER": "gemini",
+            "GEMINI_API_KEY": "gemini-test-key",
+        })
+        self.assertEqual([provider.name for provider in gemini_only], ["gemini"])
         self.assertEqual(providers_from_env({"PERSIAN_SUMMARY_PROVIDER": "none"}), [])
 
         class FailingProvider:
@@ -221,6 +247,9 @@ class AutomationTests(unittest.TestCase):
         # The chain must skip failures and use the first valid summary.
         self.assertIn("خودکارکردن", persian_summary(item, [FailingProvider(), PersianProvider()]))
         self.assertIn("مستندات رسمی", persian_summary(item, [FailingProvider()]))
+        with self.assertLogs("github_radar.persian_summary", level="WARNING") as logs:
+            self.assertIn("مستندات رسمی", persian_summary(item, [GeminiSummaryProvider("")]))
+        self.assertTrue(any("gemini skipped: not_configured" in line for line in logs.output))
 
     def test_telegram_sender_send_photo_with_buttons(self):
         seen = {}

@@ -138,6 +138,8 @@ def format_github(item: dict[str, Any], channel_title: str) -> str:
         f"📄 مجوز: {_license_text(item.get('license'))}",
         f"🧩 برچسب‌ها: {topics}",
         f"⭐ آمار GitHub: {_escape(' | '.join(stats) if stats else UNKNOWN, 120)}",
+        "",
+        required_text(item.get("url"), "item.url"),
     ])
     return "\n".join(lines)
 

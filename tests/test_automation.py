@@ -229,7 +229,7 @@ class AutomationTests(unittest.TestCase):
         })
         self.assertEqual(
             [provider.name for provider in providers],
-            ["groq", "openrouter", "gemini", "zai"],
+            ["orcarouter", "groq", "openrouter", "gemini", "zai"],
         )
         gemini_only = providers_from_env({
             "PERSIAN_SUMMARY_PROVIDER": "gemini",

@@ -53,6 +53,8 @@ def _readme_evidence(readme: Any) -> list[str]:
     text = re.sub(r"!\[[^]]*\]\([^)]*\)", " ", text)
     text = re.sub(r"\[([^]]+)\]\([^)]*\)", r"\1", text)
     text = re.sub(r"`{1,3}[^\n`]*`{1,3}", " ", text)
+    text = re.sub(r"\*{1,3}(.*?)\*{1,3}", r"\1", text)
+    text = re.sub(r"^\s*[-*+]\s+", "", text, flags=re.MULTILINE)
     text = re.sub(r"^\s*\[!?[^]]*\]:.*$", "", text, flags=re.MULTILINE)
     paragraphs = []
     for block in re.split(r"\n\s*\n", text):
@@ -67,21 +69,22 @@ def _readme_evidence(readme: Any) -> list[str]:
 
 def _practical_readme_summary(readme: Any, description: str) -> str:
     source = (str(readme or "") + " " + description).lower()
+    if "jujutsu" in source and any(term in source for term in ("gui", "graphical", "swiftui", "gpui")):
+        return (
+            "این پروژه یک رابط گرافیکی برای Jujutsu (ابزار کنترل نسخه jj) است. "
+            "به‌جای انجام همهٔ کارها از خط فرمان، می‌توان تاریخچهٔ تغییرات را به‌شکل نمودار دید، "
+            "تفاوت فایل‌ها را مقایسه کرد و تعارض‌ها را بررسی و حل کرد."
+        )
     if any(term in source for term in ("integration platform", "third-party api", "third party api", "oauth", "webhooks")):
         return (
             "این پروژه نقش یک لایهٔ اتصال میان نرم‌افزارها و سرویس‌های مختلف را دارد؛ "
             "هدفش کم‌کردن کدنویسی جداگانه برای اتصال هر سرویس است."
         )
-    if any(term in source for term in ("orchestrate", "multi-agent", "multiple agents", "coding agents")):
-        return (
-            "این پروژه برای هماهنگ‌کردن چند عامل هوش مصنوعی در یک فرایند کاری ساخته شده است؛ "
-            "جزئیات شیوهٔ اجرا و ابزارهای پشتیبانی‌شده باید از مستندات بررسی شود."
-        )
     if any(term in source for term in ("workflow automation", "automate workflows", "automation platform")):
         return "این پروژه فرایندهای تکراری را به گردش‌کارهای خودکار تبدیل می‌کند."
     if any(term in source for term in ("database", "postgresql", "sqlite", "mysql")):
         return "پروژه در حوزهٔ ذخیره‌سازی یا مدیریت داده قرار دارد؛ نوع دقیق کاربرد را توضیحات README مشخص می‌کند."
-    return "README جزئیات بیشتری از معرفی کوتاه GitHub ارائه می‌کند؛ گزیدهٔ مستندات رسمی در ادامه آمده است."
+    return "بر اساس معرفی و گزیدهٔ README، کاربرد پروژه در ادامه آمده است؛ برای جزئیات کامل به مستندات رسمی مراجعه کنید."
 
 
 def format_github(item: dict[str, Any], channel_title: str) -> str:
@@ -126,10 +129,9 @@ def format_github(item: dict[str, Any], channel_title: str) -> str:
         "",
         "🎯 مناسب چه کسانی است؟",
         (
-            "توسعه‌دهندگانی که به اتصال سرویس‌ها و APIهای مختلف، ساخت ابزارهای یکپارچه یا عامل‌های هوش مصنوعی نیاز دارند."
-            if any(term in (str(item.get("readme_text", "")) + description).lower()
-                   for term in ("integration", "api", "agent"))
-            else "مخاطب هدف را باید با توجه به نمونه‌ها و مستندات رسمی پروژه مشخص کرد."
+            "کاربرانی که از Jujutsu (jj) برای کنترل نسخه استفاده می‌کنند و رابط گرافیکی برای مشاهدهٔ تاریخچه، مقایسهٔ تغییرات و حل تعارض‌ها می‌خواهند."
+            if "jujutsu" in (str(item.get("readme_text", "")) + description).lower()
+            else "مخاطب هدف را باید با توجه به کاربرد اعلام‌شده و نمونه‌های رسمی پروژه مشخص کرد."
         ),
         "",
         f"🛠 زبان برنامه‌نویسی: {language}",

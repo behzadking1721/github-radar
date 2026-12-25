@@ -87,6 +87,21 @@ def _practical_readme_summary(readme: Any, description: str) -> str:
     return "بر اساس معرفی و گزیدهٔ README، کاربرد پروژه در ادامه آمده است؛ برای جزئیات کامل به مستندات رسمی مراجعه کنید."
 
 
+def _github_hashtags(topics: list[str]) -> str:
+    import re
+
+    tags = ["#GitHubRadar", "#OpenSource"]
+    for topic in topics:
+        tag = re.sub(r"[^A-Za-z0-9_\u0600-\u06FF]", "", topic.replace("-", "_"))
+        if tag:
+            candidate = "#" + tag
+            if candidate.lower() not in {value.lower() for value in tags}:
+                tags.append(candidate)
+        if len(tags) >= 6:
+            break
+    return " ".join(tags)
+
+
 def format_github(item: dict[str, Any], channel_title: str) -> str:
     description = _escape(item.get("description") or "توضیح کوتاهی از سوی سازنده ثبت نشده است.")
     raw_topics = _topics(item)
@@ -99,10 +114,11 @@ def format_github(item: dict[str, Any], channel_title: str) -> str:
             stats.append(f"{label}: {value:,}")
 
     project = required_text(item.get("title"), "item.title")
-    project_link = _link(project, required_text(item.get("url"), "item.url"))
+    project_url = required_text(item.get("url"), "item.url")
     evidence = _readme_evidence(item.get("readme_text"))
     lines = [
-        f"<b>🔎 {project_link}</b>",
+        f"<b>🔎 {_escape(project, 160)}</b>",
+        project_url,
         "",
         f"<b>{_escape(channel_title, 100)}</b>",
         "",
@@ -139,7 +155,7 @@ def format_github(item: dict[str, Any], channel_title: str) -> str:
         f"🧩 برچسب‌ها: {topics}",
         f"⭐ آمار GitHub: {_escape(' | '.join(stats) if stats else UNKNOWN, 120)}",
         "",
-        required_text(item.get("url"), "item.url"),
+        _github_hashtags(raw_topics),
     ])
     return "\n".join(lines)
 

@@ -34,7 +34,7 @@ jobs:
       - name: Publish GitHub Radar
         env:
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
-          GITHUB_RADAR_CHAT_ID: ${{ secrets.GITHUB_RADAR_CHAT_ID }}
+          RADAR_GITHUB_CHAT_ID: ${{ secrets.RADAR_GITHUB_CHAT_ID }}
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           DRY_RUN: ${{ inputs.dry_run }}
         run: |

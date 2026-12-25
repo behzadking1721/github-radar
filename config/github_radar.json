@@ -2,7 +2,7 @@
   "id": "github-radar",
   "enabled": true,
   "title": "🔎 GitHub Radar",
-  "chat_id_env": "GITHUB_RADAR_CHAT_ID",
+  "chat_id_env": "RADAR_GITHUB_CHAT_ID",
   "collector": {
     "type": "github_search",
     "query": "stars:>100 topic:developer-tools",

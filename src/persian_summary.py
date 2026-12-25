@@ -209,9 +209,22 @@ def persian_summary(item: dict[str, Any], providers: list[SummaryProvider] | Non
     for provider in providers_from_env() if providers is None else providers:
         try:
             summary = provider.summarize(item)
-        except (HTTPError, URLError, TimeoutError, OSError, ValueError, json.JSONDecodeError) as error:
+        except HTTPError as error:
+            # Log only the HTTP status; never log request headers, keys, or response bodies.
+            LOGGER.warning(
+                "Persian summary provider %s unavailable: HTTP %s",
+                provider.name,
+                error.code,
+            )
+            continue
+        except (URLError, TimeoutError, OSError, ValueError, json.JSONDecodeError) as error:
             LOGGER.warning("Persian summary provider %s unavailable: %s", provider.name, type(error).__name__)
             continue
         if summary:
             return summary
+        LOGGER.warning(
+            "Persian summary provider %s returned no valid Persian summary",
+            provider.name,
+        )
+    LOGGER.warning("No AI provider returned a valid Persian summary; using metadata fallback")
     return fallback_persian_summary(item)

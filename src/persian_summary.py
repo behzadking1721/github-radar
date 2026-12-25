@@ -50,21 +50,35 @@ def _source_text(item: dict[str, Any]) -> str:
     return json.dumps(payload, ensure_ascii=False)
 
 
+def _persian_summary_rejection_reason(value: Any) -> str | None:
+    """Return a safe diagnostic category without logging model output."""
+    if not isinstance(value, str):
+        return "content_not_text"
+    text = re.sub(r"\s+", " ", value).strip().strip('"')
+    if not text:
+        return "empty_output"
+    if text == "INSUFFICIENT":
+        return "insufficient_source_data"
+    if len(text) > 520:
+        return "too_long"
+    if URL_RE.search(text) or "<" in text or ">" in text or "#" in text:
+        return "contains_url_or_markup"
+    persian = len(PERSIAN_RE.findall(text))
+    latin_words = LATIN_WORD_RE.findall(text)
+    if persian < 40:
+        return "too_few_persian_characters"
+    if len(latin_words) > 12:
+        return "too_many_latin_words"
+    return None
+
+
 def validate_persian_summary(value: Any) -> str | None:
     if not isinstance(value, str):
         return None
     text = re.sub(r"\s+", " ", value).strip().strip('"')
-    if not text or text == "INSUFFICIENT" or len(text) > 520:
-        return None
-    if URL_RE.search(text) or "<" in text or ">" in text or "#" in text:
-        return None
-    persian = len(PERSIAN_RE.findall(text))
-    latin_words = LATIN_WORD_RE.findall(text)
-    # Proper nouns are fine; an English paragraph is not.
-    if persian < 40 or len(latin_words) > 12:
+    if _persian_summary_rejection_reason(value) is not None:
         return None
     return text
-
 
 def _post_json(url: str, payload: dict[str, Any], headers: dict[str, str], opener: Callable[..., Any], timeout: float = 20) -> dict[str, Any]:
     request = Request(
@@ -129,7 +143,12 @@ class OpenAICompatibleSummaryProvider:
             self.opener,
             timeout=self.timeout,
         )
-        return validate_persian_summary(_chat_content(result))
+        content = _chat_content(result)
+        summary = validate_persian_summary(content)
+        if summary is None:
+            reason = _persian_summary_rejection_reason(content)
+            LOGGER.warning("Persian summary provider %s output rejected: %s", self.name, reason or "unknown")
+        return summary
 
 
 class GroqSummaryProvider(OpenAICompatibleSummaryProvider):
@@ -233,7 +252,12 @@ class GeminiSummaryProvider:
             self.opener,
             timeout=self.timeout,
         )
-        return validate_persian_summary(_gemini_content(result))
+        content = _gemini_content(result)
+        summary = validate_persian_summary(content)
+        if summary is None:
+            reason = _persian_summary_rejection_reason(content)
+            LOGGER.warning("Persian summary provider %s output rejected: %s", self.name, reason or "unknown")
+        return summary
 
 
 def fallback_persian_summary(item: dict[str, Any]) -> str:

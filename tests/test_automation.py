@@ -10,10 +10,14 @@ from unittest.mock import patch
 
 from src.api_collector import load_verified_apis
 from src.content_formatter import format_post
-from src.duplicate_checker import DuplicateChecker
+from src.duplicate_checker import DuplicateChecker, fingerprint
 from src.github_collector import GitHubCollector
 from src.schedule import tehran_time_to_utc_hour_minute
-from src.telegram_sender import TelegramSender
+from src.telegram_sender import (
+    TelegramDeliveryUncertainError,
+    TelegramRejectedError,
+    TelegramSender,
+)
 
 
 class Response:
@@ -223,6 +227,149 @@ class AutomationTests(unittest.TestCase):
         self.assertTrue(github.contains(item))
         self.assertFalse(api.contains(item))
 
+    def test_duplicate_reservations_preserve_legacy_history_and_channel_scope(self):
+        legacy_item = {"id": "legacy/project", "title": "Legacy", "url": "https://github.com/legacy/project"}
+        legacy_record = {
+            "id": "legacy/project",
+            "title": "Legacy",
+            "url": "https://github.com/legacy/project",
+            "published_at": "2026-01-01T00:00:00+00:00",
+        }
+        history = {
+            "version": 1,
+            "channels": {
+                "github-radar": {fingerprint(legacy_item): dict(legacy_record)},
+                "free-api-radar": {"other-entry": {"id": "other/project"}},
+            },
+        }
+        original_legacy_record = dict(legacy_record)
+        other_channel_history = dict(history["channels"]["free-api-radar"])
+        item = {"id": "new/project", "title": "New", "url": "https://github.com/new/project"}
+        checker = DuplicateChecker(history, "github-radar")
+
+        self.assertTrue(checker.contains(legacy_item))
+        checker.reserve(item)
+        self.assertEqual(checker.items[fingerprint(item)]["status"], "pending")
+        self.assertTrue(checker.contains(item))
+        checker.mark_uncertain(item)
+        self.assertEqual(checker.items[fingerprint(item)]["status"], "uncertain")
+        checker.record(item, message_id=42)
+        self.assertEqual(checker.items[fingerprint(item)]["status"], "published")
+        self.assertEqual(checker.items[fingerprint(item)]["telegram_message_id"], 42)
+        self.assertEqual(checker.items[fingerprint(legacy_item)], original_legacy_record)
+        self.assertEqual(history["channels"]["free-api-radar"], other_channel_history)
+
+        retryable_item = {"id": "retry/project", "url": "https://github.com/retry/project"}
+        checker.reserve(retryable_item)
+        checker.release(retryable_item)
+        self.assertFalse(checker.contains(retryable_item))
+
+    def test_uncertain_telegram_delivery_is_persisted_and_not_retried(self):
+        from src import main
+
+        with tempfile.TemporaryDirectory() as directory:
+            history_path = Path(directory) / "published.json"
+            history_path.write_text(
+                json.dumps({"version": 1, "channels": {"free-api-radar": {"keep": {"id": "kept"}}}}),
+                encoding="utf-8",
+            )
+            repo = {
+                "id": "example/uncertain",
+                "title": "example/uncertain",
+                "url": "https://github.com/example/uncertain",
+                "description": "A useful open source project.",
+                "language": "Python",
+                "license": "MIT",
+                "topics": ["automation"],
+            }
+            with (
+                patch.object(main, "HISTORY_PATH", history_path),
+                patch.object(main, "_collector") as collector,
+                patch.object(main, "TelegramSender") as sender,
+                patch.dict(
+                    os.environ,
+                    {
+                        "TELEGRAM_BOT_TOKEN": "test-token",
+                        "RADAR_GITHUB_CHAT_ID": "-100123",
+                    },
+                    clear=True,
+                ),
+            ):
+                collector.return_value.collect.return_value = [repo]
+
+                def uncertain_send(*_args, **_kwargs):
+                    history_before_request = json.loads(history_path.read_text(encoding="utf-8"))
+                    key = fingerprint(repo)
+                    self.assertEqual(
+                        history_before_request["channels"]["github-radar"][key]["status"],
+                        "pending",
+                    )
+                    raise TelegramDeliveryUncertainError("delivery status is uncertain")
+
+                sender.return_value.send.side_effect = uncertain_send
+
+                with self.assertRaises(TelegramDeliveryUncertainError):
+                    main.run_channel("github-radar")
+
+                history = json.loads(history_path.read_text(encoding="utf-8"))
+                key = fingerprint(repo)
+                self.assertEqual(history["channels"]["github-radar"][key]["status"], "uncertain")
+                self.assertEqual(history["channels"]["free-api-radar"], {"keep": {"id": "kept"}})
+
+                self.assertFalse(main.run_channel("github-radar"))
+                sender.assert_called_once_with("test-token")
+                sender.return_value.send.assert_called_once()
+
+    def test_definite_telegram_rejection_releases_reservation(self):
+        from src import main
+
+        with tempfile.TemporaryDirectory() as directory:
+            history_path = Path(directory) / "published.json"
+            history_path.write_text('{"version":1,"channels":{}}', encoding="utf-8")
+            repo = {
+                "id": "example/rejected",
+                "title": "example/rejected",
+                "url": "https://github.com/example/rejected",
+                "description": "A useful open source project.",
+                "language": "Python",
+                "license": "MIT",
+                "topics": ["automation"],
+            }
+            with (
+                patch.object(main, "HISTORY_PATH", history_path),
+                patch.object(main, "_collector") as collector,
+                patch.object(main, "TelegramSender") as sender,
+                patch.dict(
+                    os.environ,
+                    {
+                        "TELEGRAM_BOT_TOKEN": "test-token",
+                        "RADAR_GITHUB_CHAT_ID": "-100123",
+                    },
+                    clear=True,
+                ),
+            ):
+                collector.return_value.collect.return_value = [repo]
+                sender.return_value.send.side_effect = [
+                    TelegramRejectedError("Telegram rejected the message"),
+                    {"ok": True, "result": {"message_id": 99}},
+                ]
+
+                with self.assertRaises(TelegramRejectedError):
+                    main.run_channel("github-radar")
+
+                history = json.loads(history_path.read_text(encoding="utf-8"))
+                key = fingerprint(repo)
+                self.assertNotIn(key, history["channels"]["github-radar"])
+
+                self.assertTrue(main.run_channel("github-radar"))
+                history = json.loads(history_path.read_text(encoding="utf-8"))
+                self.assertEqual(history["channels"]["github-radar"][key]["status"], "published")
+                self.assertEqual(
+                    history["channels"]["github-radar"][key]["telegram_message_id"],
+                    99,
+                )
+                self.assertEqual(sender.return_value.send.call_count, 2)
+
     def test_telegram_sender_posts_json_and_never_logs_token(self):
         seen = {}
         token = "unit-test-token"
@@ -243,15 +390,91 @@ class AutomationTests(unittest.TestCase):
 
     def test_telegram_sender_retries_temporary_api_errors(self):
         calls = []
+        delays = []
 
         def opener(_request, timeout):
             calls.append(timeout)
             if len(calls) == 1:
-                return Response(b'{"ok":false,"error_code":429,"parameters":{"retry_after":1}}')
+                return Response(b'{"ok":false,"error_code":429,"parameters":{"retry_after":3}}')
             return Response(b'{"ok":true}')
 
-        TelegramSender("test-token", opener=opener, sleep=lambda _delay: None).send("chat", "text")
+        TelegramSender("test-token", opener=opener, sleep=delays.append).send("chat", "text")
         self.assertEqual(len(calls), 2)
+        self.assertEqual(delays, [3])
+
+    def test_telegram_sender_does_not_retry_uncertain_timeout_or_server_error(self):
+        from urllib.error import HTTPError
+
+        for failure in (
+            TimeoutError("request timed out"),
+            HTTPError("https://api.telegram.org/bot/token/sendMessage", 500, "server error", {}, None),
+            Response(b"not-json"),
+        ):
+            with self.subTest(failure=type(failure).__name__):
+                calls = []
+
+                def opener(_request, timeout):
+                    calls.append(timeout)
+                    if isinstance(failure, Exception):
+                        raise failure
+                    return failure
+
+                with self.assertRaises(TelegramDeliveryUncertainError):
+                    TelegramSender(
+                        "test-token",
+                        opener=opener,
+                        sleep=lambda _delay: None,
+                    ).send("chat", "text")
+                self.assertEqual(len(calls), 1)
+
+    def test_telegram_sender_defers_long_retry_after_without_early_retry(self):
+        calls = []
+        delays = []
+
+        def opener(_request, timeout):
+            calls.append(timeout)
+            return Response(b'{"ok":false,"error_code":429,"parameters":{"retry_after":121}}')
+
+        with self.assertRaises(TelegramRejectedError):
+            TelegramSender("test-token", opener=opener, sleep=delays.append).send("chat", "text")
+        self.assertEqual(len(calls), 1)
+        self.assertEqual(delays, [])
+
+    def test_telegram_sender_obeys_retry_after_http_header(self):
+        from urllib.error import HTTPError
+
+        calls = []
+        delays = []
+
+        def opener(_request, timeout):
+            calls.append(timeout)
+            if len(calls) == 1:
+                raise HTTPError(
+                    "https://api.telegram.org/bot/token/sendMessage",
+                    429,
+                    "rate limited",
+                    {"Retry-After": "4"},
+                    None,
+                )
+            return Response(b'{"ok":true}')
+
+        TelegramSender("test-token", opener=opener, sleep=delays.append).send("chat", "text")
+        self.assertEqual(len(calls), 2)
+        self.assertEqual(delays, [4])
+
+    def test_workflows_persist_uncertain_history_after_publish_failure(self):
+        root = Path(__file__).resolve().parents[1]
+        for workflow_name in (
+            "github-radar.yml",
+            "free-api-radar.yml",
+            "future-tech-radar.yml",
+        ):
+            with self.subTest(workflow=workflow_name):
+                workflow = (
+                    root / ".github" / "workflows" / workflow_name
+                ).read_text(encoding="utf-8")
+                save_step = workflow.split("      - name: Save duplicate history", 1)[1]
+                self.assertTrue(save_step.lstrip().startswith("if: always()"))
 
     def test_all_three_channels_support_dry_run_without_secrets(self):
         from src import main

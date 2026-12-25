@@ -12,7 +12,12 @@ from src.content_formatter import format_post
 from src.duplicate_checker import DuplicateChecker
 from src.future_tech_collector import FutureTechCollector
 from src.github_collector import GitHubCollector, request_github_json
-from src.telegram_sender import TelegramError, TelegramSender
+from src.telegram_sender import (
+    TelegramDeliveryUncertainError,
+    TelegramError,
+    TelegramRejectedError,
+    TelegramSender,
+)
 from src.utils import LOGGER, ROOT, env_value, load_json, write_json
 
 CONFIGS = {
@@ -84,17 +89,43 @@ def run_channel(channel_id: str, dry_run: bool = False) -> bool:
         LOGGER.error("Channel %s skipped: %s is not configured", channel_id, chat_env or "channel ID")
         return False
 
+    sender = TelegramSender(token)
+    checker.reserve(item)
+    write_json(HISTORY_PATH, history)
+
     try:
-        TelegramSender(token).send(
+        result = sender.send(
             chat_id,
             text,
             disable_web_page_preview=(channel_id != "github-radar"),
         )
+    except TelegramDeliveryUncertainError as error:
+        checker.mark_uncertain(item)
+        write_json(HISTORY_PATH, history)
+        LOGGER.error(
+            "Channel %s delivery status is uncertain; item will not be resent automatically: %s",
+            channel_id,
+            error,
+        )
+        raise
+    except TelegramRejectedError as error:
+        checker.release(item)
+        write_json(HISTORY_PATH, history)
+        LOGGER.error("Channel %s was rejected by Telegram: %s", channel_id, error)
+        raise
     except TelegramError as error:
-        LOGGER.error("Channel %s was not published: %s", channel_id, error)
+        checker.mark_uncertain(item)
+        write_json(HISTORY_PATH, history)
+        LOGGER.error(
+            "Channel %s delivery status is uncertain; item will not be resent automatically: %s",
+            channel_id,
+            error,
+        )
         raise
 
-    checker.record(item)
+    result_data = result.get("result")
+    message_id = result_data.get("message_id") if isinstance(result_data, dict) else None
+    checker.record(item, message_id if isinstance(message_id, int) else None)
     write_json(HISTORY_PATH, history)
     LOGGER.info("Published one item to channel %s", channel_id)
     return True

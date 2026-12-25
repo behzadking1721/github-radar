@@ -27,10 +27,44 @@ class DuplicateChecker:
     def contains(self, item: dict[str, Any]) -> bool:
         return fingerprint(item) in self.items
 
-    def record(self, item: dict[str, Any]) -> None:
-        self.items[fingerprint(item)] = {
+    def reserve(self, item: dict[str, Any]) -> None:
+        key = fingerprint(item)
+        if key in self.items:
+            raise ValueError("Cannot reserve an item already present in published history")
+        self.items[key] = {
             "id": str(item.get("id") or item.get("url")),
             "title": str(item.get("title", ""))[:250],
             "url": str(item.get("url", ""))[:1000],
-            "published_at": datetime.now(timezone.utc).isoformat(),
+            "status": "pending",
+            "attempted_at": datetime.now(timezone.utc).isoformat(),
         }
+
+    def record(self, item: dict[str, Any], message_id: int | None = None) -> None:
+        key = fingerprint(item)
+        record = self.items.get(key, {})
+        record.update(
+            {
+                "id": str(item.get("id") or item.get("url")),
+                "title": str(item.get("title", ""))[:250],
+                "url": str(item.get("url", ""))[:1000],
+                "status": "published",
+                "published_at": datetime.now(timezone.utc).isoformat(),
+            }
+        )
+        if message_id is not None:
+            record["telegram_message_id"] = message_id
+        self.items[key] = record
+
+    def mark_uncertain(self, item: dict[str, Any]) -> None:
+        key = fingerprint(item)
+        record = self.items.get(key)
+        if not isinstance(record, dict):
+            raise ValueError("Cannot mark an unreserved item as uncertain")
+        record["status"] = "uncertain"
+        record["last_attempt_at"] = datetime.now(timezone.utc).isoformat()
+
+    def release(self, item: dict[str, Any]) -> None:
+        key = fingerprint(item)
+        record = self.items.get(key)
+        if isinstance(record, dict) and record.get("status") == "pending":
+            del self.items[key]

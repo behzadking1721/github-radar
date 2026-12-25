@@ -15,6 +15,14 @@ class TelegramError(RuntimeError):
     pass
 
 
+class TelegramRejectedError(TelegramError):
+    pass
+
+
+class TelegramDeliveryUncertainError(TelegramError):
+    pass
+
+
 class TelegramSender:
     def __init__(
         self,
@@ -62,37 +70,63 @@ class TelegramSender:
                     body = response.read()
                 result = json.loads(body.decode("utf-8"))
             except HTTPError as error:
-                retry_after = self._retry_after(error)
-                if self._retryable(error.code) and attempt + 1 < self._max_attempts:
-                    self._pause(attempt, retry_after)
-                    continue
-                raise TelegramError(f"Telegram returned HTTP {error.code}") from None
+                if error.code == 429:
+                    retry_after = self._retry_after(error)
+                    if retry_after is not None and retry_after > 120:
+                        raise TelegramRejectedError(
+                            "Telegram rate limit exceeds the automatic retry window"
+                        ) from None
+                    if attempt + 1 < self._max_attempts:
+                        self._pause(attempt, retry_after)
+                        continue
+                    raise TelegramRejectedError("Telegram rate limit retry attempts were exhausted") from None
+                if error.code == 408 or error.code >= 500:
+                    raise TelegramDeliveryUncertainError(
+                        f"Telegram returned HTTP {error.code}; delivery status is uncertain"
+                    ) from None
+                raise TelegramRejectedError(f"Telegram returned HTTP {error.code}") from None
             except (URLError, TimeoutError, OSError):
-                if attempt + 1 < self._max_attempts:
-                    self._pause(attempt)
-                    continue
-                raise TelegramError("Could not reach the Telegram Bot API") from None
+                raise TelegramDeliveryUncertainError(
+                    "Could not confirm the Telegram request result; delivery status is uncertain"
+                ) from None
             except (UnicodeDecodeError, json.JSONDecodeError):
-                raise TelegramError("Telegram returned an invalid response") from None
+                raise TelegramDeliveryUncertainError(
+                    "Telegram returned an invalid response; delivery status is uncertain"
+                ) from None
 
             if not isinstance(result, dict):
-                raise TelegramError("Telegram returned an invalid response")
+                raise TelegramDeliveryUncertainError(
+                    "Telegram returned an invalid response; delivery status is uncertain"
+                )
             if result.get("ok") is True:
                 return result
             code = result.get("error_code")
-            retry_after = (result.get("parameters") or {}).get("retry_after")
-            if isinstance(code, int) and self._retryable(code) and attempt + 1 < self._max_attempts:
-                self._pause(attempt, retry_after)
-                continue
-            raise TelegramError(f"Telegram rejected the message (error code: {code or 'unknown'})")
-        raise TelegramError("Telegram retries were exhausted")
-
-    @staticmethod
-    def _retryable(status: int) -> bool:
-        return status == 429 or status >= 500
+            parameters = result.get("parameters")
+            retry_after = parameters.get("retry_after") if isinstance(parameters, dict) else None
+            if isinstance(code, int) and code == 429:
+                try:
+                    retry_after_seconds = max(0, int(retry_after))
+                except (TypeError, ValueError):
+                    retry_after_seconds = None
+                if retry_after_seconds is not None and retry_after_seconds > 120:
+                    raise TelegramRejectedError(
+                        "Telegram rate limit exceeds the automatic retry window"
+                    )
+                if attempt + 1 < self._max_attempts:
+                    self._pause(attempt, retry_after_seconds)
+                    continue
+                raise TelegramRejectedError("Telegram rate limit retry attempts were exhausted")
+            if not isinstance(code, int) or code == 408 or code >= 500:
+                raise TelegramDeliveryUncertainError(
+                    f"Telegram returned error code {code or 'unknown'}; delivery status is uncertain"
+                )
+            raise TelegramRejectedError(f"Telegram rejected the message (error code: {code})")
+        raise TelegramRejectedError("Telegram retry attempts were exhausted")
 
     @staticmethod
     def _retry_after(error: HTTPError) -> int | None:
+        if error.headers is None:
+            return None
         try:
             return max(0, int(error.headers.get("Retry-After", "")))
         except (TypeError, ValueError):

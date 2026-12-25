@@ -30,7 +30,12 @@ class TelegramSender:
         self._sleep = sleep
         self._max_attempts = max_attempts
 
-    def send(self, chat_id: str, text: str) -> dict[str, Any]:
+    def send(
+        self,
+        chat_id: str,
+        text: str,
+        disable_web_page_preview: bool = True,
+    ) -> dict[str, Any]:
         if not chat_id.strip():
             raise ValueError("Telegram channel ID is missing")
         if not text or len(text) > 4096:
@@ -41,7 +46,7 @@ class TelegramSender:
                 "chat_id": chat_id.strip(),
                 "text": text,
                 "parse_mode": "HTML",
-                "disable_web_page_preview": True,
+                "disable_web_page_preview": disable_web_page_preview,
             }
         ).encode("utf-8")
         request = Request(

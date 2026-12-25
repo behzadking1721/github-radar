@@ -32,6 +32,14 @@
         "url": "https://github.com/QwenLM/qwen-code",
         "published_at": "2026-12-25T09:26:30.520349+00:00"
       }
+    },
+    "free-api-radar": {
+      "a57612ceb2d422d3ec98a4749f48ad12d3fcdb4d469b1dcb8a593a56fdbc9cce": {
+        "id": "zen-labs-corp/hatamoto",
+        "title": "Zen-Labs-Corp/hatamoto",
+        "url": "https://github.com/Zen-Labs-Corp/hatamoto",
+        "published_at": "2026-12-25T09:30:55.716687+00:00"
+      }
     }
   }
 }

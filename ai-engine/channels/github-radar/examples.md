@@ -1,36 +1,27 @@
 # GitHub Radar — Editorial Examples
 
-These examples demonstrate structure and tone only. They are not claims about real repositories.
+These examples demonstrate the model's required short-paragraph output. They are illustrative only and are not claims about real repositories.
 
-## Example: concise project introduction
+## Example: sufficient evidence
 
-🔎 **GitHub Radar**
+Input evidence:
+- Project: owner/sample-tool
+- Description: a command-line utility that converts CSV files to JSON
+- README: documents local conversion, selecting columns, and streaming large files
 
-📌 **پروژه:** owner/sample-tool
-
-📝 **معرفی:**
-این پروژه ابزاری برای ساده‌ترکردن یک فرایند مشخص در توسعه نرم‌افزار ارائه می‌کند. توضیحات و مستندات مخزن، کاربرد اصلی آن را مشخص کرده‌اند.
-
-⚙️ **کاربرد:**
-مناسب برای توسعه‌دهندگانی که می‌خواهند آن فرایند را در گردش کار خود ساده‌تر کنند.
-
-✨ **امکانات:**
-- قابلیت اول که در مستندات تأیید شده است.
-- قابلیت دوم که در مستندات تأیید شده است.
-
-🎯 **مناسب برای:**
-توسعه‌دهندگان و تیم‌های فنی مرتبط با موضوع پروژه.
-
-💡 **ارزیابی:**
-ارزش اصلی پروژه به کاربرد مشخص آن برمی‌گردد؛ پیش از استفاده، مستندات نصب و محدودیت‌های آن را بررسی کنید.
-
-🔗 **لینک پروژه:**
-https://github.com/owner/sample-tool
+Expected style:
+این ابزار خط فرمان، فایل‌های CSV را به قالب JSON تبدیل می‌کند و امکان انتخاب ستون‌های موردنیاز را هم می‌دهد. برای توسعه‌دهندگانی کاربرد دارد که می‌خواهند داده‌های جدولی را در اسکریپت‌ها یا فرایندهای پردازش داده استفاده کنند.
 
 ## Example: insufficient evidence
 
-Do not write a promotional post. Return an internal REJECT decision with the missing evidence, such as unclear purpose, absent documentation, or an unverifiable central claim.
+Input evidence:
+- Project: owner/unknown
+- Description: "A powerful next-generation platform"
+- No useful README or verifiable feature details
+
+Expected output:
+INSUFFICIENT
 
 ## Important
 
-Replace every placeholder with verified repository information. Never publish this example as if it described a real project.
+The application, not the model, adds the project title, GitHub statistics, technology/license details, hashtags, image, and buttons. Never publish these examples as descriptions of actual repositories.

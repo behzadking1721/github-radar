@@ -164,6 +164,14 @@ class ZaiSummaryProvider(OpenAICompatibleSummaryProvider):
     default_model = "glm-4.7-flash"
 
 
+class OrcaRouterSummaryProvider(OpenAICompatibleSummaryProvider):
+    """OpenAI-compatible gateway for the selected OrcaRouter model."""
+
+    name = "orcarouter"
+    endpoint = "https://api.orcarouter.ai/v1/chat/completions"
+    default_model = "deepseek/deepseek-v4.1-flash-1214-free"
+
+
 def _gemini_content(result: dict[str, Any]) -> str | None:
     candidates = result.get("candidates")
     if not isinstance(candidates, list) or not candidates:
@@ -287,6 +295,10 @@ def providers_from_env(
         str(values.get("GEMINI_API_KEY") or ""),
         str(values.get("GEMINI_MODEL") or ""),
     )
+    orcarouter = OrcaRouterSummaryProvider(
+        str(values.get("ORCAROUTER_API_KEY") or ""),
+        str(values.get("ORCAROUTER_MODEL") or ""),
+    )
     if mode == "groq":
         selected = [groq]
     elif mode == "openrouter":
@@ -295,10 +307,12 @@ def providers_from_env(
         selected = [gemini]
     elif mode == "zai":
         selected = [zai]
+    elif mode in {"orcarouter", "orca"}:
+        selected = [orcarouter]
     else:
-        # Auto (and any unknown value) is deliberately safe: Groq first,
-        # OpenRouter second, Gemini third, Z.ai fourth, then metadata fallback.
-        selected = [groq, openrouter, gemini, zai]
+        # OrcaRouter first because it is the currently configured preferred
+        # model; existing providers remain available as fallbacks.
+        selected = [orcarouter, groq, openrouter, gemini, zai]
 
     if system_prompt:
         for provider in selected:

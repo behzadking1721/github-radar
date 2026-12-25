@@ -1,4 +1,13 @@
 {
   "version": 1,
-  "channels": {}
+  "channels": {
+    "github-radar": {
+      "068dda8357ca5e0cabb3ecc7a9ed7a75371da191a69848c9cc22f2ce65434c0b": {
+        "id": "getpaseo/paseo",
+        "title": "getpaseo/paseo",
+        "url": "https://github.com/getpaseo/paseo",
+        "published_at": "2026-12-25T08:20:46.504463+00:00"
+      }
+    }
+  }
 }

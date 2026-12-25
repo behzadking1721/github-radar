@@ -4,6 +4,7 @@ import html
 from typing import Any
 from urllib.parse import urlparse
 
+from src.readme_evidence import extract_readme_evidence
 from src.utils import required_text
 
 UNKNOWN = "در اطلاعات عمومی این مخزن اعلام نشده است."
@@ -14,6 +15,16 @@ def _escape(value: Any, limit: int = 600) -> str:
     if len(text) > limit:
         text = text[: limit - 1].rstrip() + "…"
     return html.escape(text, quote=True)
+
+
+def _escape_excerpt(value: str, limit: int = 220) -> str:
+    text = html.escape(value.strip(), quote=True)
+    if len(text) <= limit:
+        return text
+    text = text[: limit - 1]
+    if text.rfind("&") > text.rfind(";"):
+        text = text[: text.rfind("&")]
+    return text.rstrip() + "…"
 
 
 def _safe_url(value: Any) -> str:
@@ -43,48 +54,57 @@ def _license_text(value: Any) -> str:
     return _escape(value, 100)
 
 
-def _readme_evidence(readme: Any) -> list[str]:
-    if not isinstance(readme, str) or not readme.strip():
-        return []
-    import re
-
-    text = readme.replace("\r", "")
-    text = re.sub(r"<[^>]+>", " ", text)
-    text = re.sub(r"!\[[^]]*\]\([^)]*\)", " ", text)
-    text = re.sub(r"\[([^]]+)\]\([^)]*\)", r"\1", text)
-    text = re.sub(r"`{1,3}[^\n`]*`{1,3}", " ", text)
-    text = re.sub(r"\*{1,3}(.*?)\*{1,3}", r"\1", text)
-    text = re.sub(r"^\s*[-*+]\s+", "", text, flags=re.MULTILINE)
-    text = re.sub(r"^\s*\[!?[^]]*\]:.*$", "", text, flags=re.MULTILINE)
-    paragraphs = []
-    for block in re.split(r"\n\s*\n", text):
-        block = re.sub(r"^#{1,6}\s*", "", block.strip(), flags=re.MULTILINE)
-        block = re.sub(r"^[-*+>]\s*", "", block, flags=re.MULTILINE)
-        block = re.sub(r"\s+", " ", block).strip(" -*|")
-        if len(block) >= 45 and not block.startswith(("http", "<")):
-            paragraphs.append(block)
-    # Skip the short tagline when the README contains a more informative overview.
-    return paragraphs[:4]
+README_SECTION_LABELS = (
+    ("problem", "🎯 مسئله‌ای که README بیان می‌کند:"),
+    ("overview", "📖 معرفی در README:"),
+    ("features", "⚙️ امکاناتی که README مستند کرده است:"),
+    ("usage", "🚀 روش یا نمونهٔ استفاده در README:"),
+    ("audience", "👥 مخاطب اعلام‌شده در README:"),
+    ("limitations", "⚠️ محدودیت‌ها و پیش‌نیازهای ذکرشده:"),
+    ("experimental", "🧪 موارد آزمایشی یا ناپایدار، طبق README:"),
+    ("planned", "🗺 برنامه‌های آینده (نه قابلیت فعلی):"),
+)
 
 
-def _practical_readme_summary(readme: Any, description: str) -> str:
-    source = (str(readme or "") + " " + description).lower()
-    if "jujutsu" in source and any(term in source for term in ("gui", "graphical", "swiftui", "gpui")):
-        return (
-            "این پروژه یک رابط گرافیکی برای Jujutsu (ابزار کنترل نسخه jj) است. "
-            "به‌جای انجام همهٔ کارها از خط فرمان، می‌توان تاریخچهٔ تغییرات را به‌شکل نمودار دید، "
-            "تفاوت فایل‌ها را مقایسه کرد و تعارض‌ها را بررسی و حل کرد."
+def _readme_link(item: dict[str, Any]) -> str:
+    readme_url = item.get("readme_url")
+    if isinstance(readme_url, str) and readme_url.strip():
+        return _link("مشاهدهٔ README رسمی", readme_url)
+    return _link("مشاهدهٔ مخزن رسمی (README در آن)", required_text(item.get("url"), "item.url"))
+
+
+def _append_github_description(lines: list[str], item: dict[str, Any]) -> None:
+    description = item.get("description")
+    if isinstance(description, str) and description.strip():
+        lines.extend(
+            [
+                "📝 توضیح رسمی ثبت‌شده در GitHub (نقل‌قول):",
+                f"«{_escape(description)}»",
+            ]
         )
-    if any(term in source for term in ("integration platform", "third-party api", "third party api", "oauth", "webhooks")):
-        return (
-            "این پروژه نقش یک لایهٔ اتصال میان نرم‌افزارها و سرویس‌های مختلف را دارد؛ "
-            "هدفش کم‌کردن کدنویسی جداگانه برای اتصال هر سرویس است."
+    else:
+        lines.append("📝 توضیح رسمی کوتاهی برای این مخزن در GitHub ثبت نشده است.")
+
+
+def _append_readme_evidence(lines: list[str], item: dict[str, Any]) -> bool:
+    evidence = extract_readme_evidence(item.get("readme_text"))
+    has_evidence = False
+    for key, label in README_SECTION_LABELS:
+        excerpts = evidence[key]
+        if not excerpts:
+            continue
+        has_evidence = True
+        lines.extend(["", label])
+        lines.append(f"• «{_escape_excerpt(excerpts[0])}»")
+    if not has_evidence:
+        lines.extend(
+            [
+                "",
+                "⚠️ README در دسترس نبود یا بخش‌های توضیحی کافی نداشت؛ "
+                "کاربرد عملی و امکانات پروژه از شواهد موجود قابل تأیید نیست.",
+            ]
         )
-    if any(term in source for term in ("workflow automation", "automate workflows", "automation platform")):
-        return "این پروژه فرایندهای تکراری را به گردش‌کارهای خودکار تبدیل می‌کند."
-    if any(term in source for term in ("database", "postgresql", "sqlite", "mysql")):
-        return "پروژه در حوزهٔ ذخیره‌سازی یا مدیریت داده قرار دارد؛ نوع دقیق کاربرد را توضیحات README مشخص می‌کند."
-    return "بر اساس معرفی و گزیدهٔ README، کاربرد پروژه در ادامه آمده است؛ برای جزئیات کامل به مستندات رسمی مراجعه کنید."
+    return has_evidence
 
 
 def _github_hashtags(topics: list[str]) -> str:
@@ -103,7 +123,6 @@ def _github_hashtags(topics: list[str]) -> str:
 
 
 def format_github(item: dict[str, Any], channel_title: str) -> str:
-    description = _escape(item.get("description") or "توضیح کوتاهی از سوی سازنده ثبت نشده است.")
     raw_topics = _topics(item)
     topics = "، ".join(_escape(topic, 60) for topic in raw_topics[:6]) if raw_topics else UNKNOWN
     language = _escape(item.get("language") or UNKNOWN, 100)
@@ -115,78 +134,59 @@ def format_github(item: dict[str, Any], channel_title: str) -> str:
 
     project = required_text(item.get("title"), "item.title")
     project_url = required_text(item.get("url"), "item.url")
-    evidence = _readme_evidence(item.get("readme_text"))
     lines = [
         f"<b>🔎 {_escape(project, 160)}</b>",
-        project_url,
+        _safe_url(project_url),
         "",
         f"<b>{_escape(channel_title, 100)}</b>",
         "",
-        "📝 معرفی پروژه:",
-        description,
-        "",
     ]
-    if evidence:
-        lines.extend([
-            "⚙️ چه کاری انجام می‌دهد؟",
-            _practical_readme_summary(item.get("readme_text"), description),
+    _append_github_description(lines, item)
+    _append_readme_evidence(lines, item)
+    lines.extend(
+        [
             "",
-            "📖 نکته‌های مستندات رسمی (README):",
-        ])
-        lines.extend(f"• {_escape(paragraph, 420)}" for paragraph in evidence[:3])
-    else:
-        lines.extend([
-            "⚙️ چه کاری انجام می‌دهد؟",
-            "README قابل دریافت نبود؛ بنابراین فعلاً فقط می‌توان گفت:",
-            "• کاربرد دقیق و امکانات عملی هنوز از مستندات قابل تأیید نیست.",
-        ])
-
-    lines.extend([
-        "",
-        "🎯 مناسب چه کسانی است؟",
-        (
-            "کاربرانی که از Jujutsu (jj) برای کنترل نسخه استفاده می‌کنند و رابط گرافیکی برای مشاهدهٔ تاریخچه، مقایسهٔ تغییرات و حل تعارض‌ها می‌خواهند."
-            if "jujutsu" in (str(item.get("readme_text", "")) + description).lower()
-            else "مخاطب هدف را باید با توجه به کاربرد اعلام‌شده و نمونه‌های رسمی پروژه مشخص کرد."
-        ),
-        "",
-        f"🛠 زبان برنامه‌نویسی: {language}",
-        f"📄 مجوز: {_license_text(item.get('license'))}",
-        f"🧩 برچسب‌ها: {topics}",
-        f"⭐ آمار GitHub: {_escape(' | '.join(stats) if stats else UNKNOWN, 120)}",
-        "",
-        _github_hashtags(raw_topics),
-    ])
+            f"🛠 زبان اصلی ثبت‌شده در GitHub: {language}",
+            f"📄 مجوز: {_license_text(item.get('license'))}",
+            f"🧩 برچسب‌های رسمی GitHub (نه شرح قابلیت): {topics}",
+            f"⭐ آمار GitHub: {_escape(' | '.join(stats) if stats else UNKNOWN, 120)}",
+            "",
+            f"📚 {_readme_link(item)}",
+            _repo_link(item),
+            "",
+            _github_hashtags(raw_topics),
+        ]
+    )
     return "\n".join(lines)
 
 
 def format_api(item: dict[str, Any], channel_title: str) -> str:
     if item.get("source") == "verified_external_api":
         return _format_verified_external_api(item, channel_title)
-    description = _escape(required_text(item.get("description"), "item.description"))
     license_name = _escape(required_text(item.get("license"), "item.license"), 100)
-    return "\n".join(
+    lines = [
+        f"<b>{_escape(channel_title, 100)}</b>",
+        "",
+        f"📌 پروژهٔ API: <b>{_escape(required_text(item.get('title'), 'item.title'), 160)}</b>",
+        "",
+    ]
+    _append_github_description(lines, item)
+    _append_readme_evidence(lines, item)
+    lines.extend(
         [
-            f"<b>{_escape(channel_title, 100)}</b>",
-            "",
-            f"📌 پروژهٔ API: <b>{_escape(required_text(item.get('title'), 'item.title'), 160)}</b>",
-            "",
-            "📝 کارکرد و کاربرد:",
-            f"توضیح ثبت‌شده در GitHub: {description}",
-            "این مخزن برای بررسی یا میزبانی شخصی پروژه است؛ وجود سرویس عمومیِ رایگان از این اطلاعات نتیجه نمی‌شود.",
             "",
             "💳 وضعیت هزینه:",
-            f"Free and open source (کد پروژه، مجوز {license_name}).",
-            "هزینهٔ میزبانی و استفاده از سرویس‌های شخص ثالث جداگانه است.",
-            "",
+            f"کد مخزن با مجوز {license_name} مشخص شده است؛ این موضوع به‌تنهایی "
+            "رایگان‌بودن یک سرویس میزبانی‌شده را تأیید نمی‌کند.",
             "🪪 ثبت‌نام و کلید API:",
-            "برای سرویس میزبانی‌شده قابل‌تأیید نیست؛ تنظیمات اجرای شخصی به مستندات پروژه بستگی دارد.",
-            "⏱ محدودیت و شرایط استفاده:",
-            "Pricing or free-tier limits could not be verified.",
+            "برای سرویس میزبانی‌شده از این مخزن قابل تأیید نیست.",
+            "⏱ محدودیت درخواست و شرایط سرویس میزبانی‌شده نیز در این مخزن تأیید نشده است.",
             "",
-            f"📚 مستندات و مخزن: {_repo_link(item)}",
+            f"📚 {_readme_link(item)}",
+            _repo_link(item),
         ]
     )
+    return "\n".join(lines)
 
 
 def _format_verified_external_api(item: dict[str, Any], channel_title: str) -> str:
@@ -230,26 +230,26 @@ def _format_verified_external_api(item: dict[str, Any], channel_title: str) -> s
 
 
 def format_future_tech(item: dict[str, Any], channel_title: str) -> str:
-    description = _escape(required_text(item.get("description"), "item.description"))
-    license_name = _escape(required_text(item.get("license"), "item.license"), 100)
-    return "\n".join(
+    topics = "، ".join(_escape(topic, 60) for topic in _topics(item)[:6]) or UNKNOWN
+    lines = [
+        f"<b>{_escape(channel_title, 100)}</b>",
+        "",
+        f"📌 پروژه: <b>{_escape(required_text(item.get('title'), 'item.title'), 160)}</b>",
+        "",
+    ]
+    _append_github_description(lines, item)
+    _append_readme_evidence(lines, item)
+    lines.extend(
         [
-            f"<b>{_escape(channel_title, 100)}</b>",
             "",
-            f"📌 ابزار: <b>{_escape(required_text(item.get('title'), 'item.title'), 160)}</b>",
+            f"🧩 موضوع‌های ثبت‌شده در GitHub (نه اثبات کاربرد): {topics}",
+            f"📄 مجوز ثبت‌شده: {_license_text(item.get('license'))}",
             "",
-            "📝 چه می‌کند؟",
-            f"طبق توضیح ثبت‌شده در GitHub: {description}",
-            "",
-            "💡 چرا و برای چه کسی؟",
-            f"برای کسانی که موضوع «{_escape('، '.join(_topics(item)), 300)}» برایشان کاربرد دارد؛ توضیحات و نمونه‌های رسمی پروژه را پیش از استفاده ببینید.",
-            "",
-            "💳 هزینه و محدودیت:",
-            f"کد مخزن با مجوز {license_name} منتشر شده است؛ رایگان‌بودن میزبانی یا سرویس‌های جانبی از این موضوع نتیجه نمی‌شود.",
-            "محدودیت‌های استفاده در فرادادهٔ GitHub مشخص نشده است.",
-            f"🔗 سایت/مخزن رسمی: {_repo_link(item)}",
+            f"📚 {_readme_link(item)}",
+            _repo_link(item),
         ]
     )
+    return "\n".join(lines)
 
 
 def format_post(

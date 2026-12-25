@@ -105,3 +105,8 @@ class ApiCollector:
             external + github,
             key=lambda item: (-item["selection_score"], item["id"]),
         )
+
+    def enrich(self, item: dict[str, Any]) -> dict[str, Any]:
+        if item.get("source") == "github_api_project":
+            return self.collector.enrich(item)
+        return item

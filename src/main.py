@@ -67,9 +67,9 @@ def run_channel(channel_id: str, dry_run: bool = False) -> bool:
             reasons,
         )
 
-    # README is fetched only for the one item selected for publication.
+    # Fetch at most one README, and only after candidate selection.
     enrich = getattr(collector, "enrich", None)
-    if channel_id == "github-radar" and callable(enrich):
+    if callable(enrich):
         try:
             enriched_item = enrich(item)
             if isinstance(enriched_item, dict):

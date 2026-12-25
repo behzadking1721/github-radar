@@ -295,18 +295,37 @@ class AutomationTests(unittest.TestCase):
     def test_github_collector_fetches_readme_only_when_enrich_is_called(self):
         import base64
 
-        readme = "# Demo\\n\\nA detailed project overview explaining what it does and who can use it."
+        readme = "# Demo\n\nA detailed project overview explaining what it does and who can use it."
         calls = []
 
         def fetch(url):
             calls.append(url)
-            return {"content": base64.b64encode(readme.encode()).decode()}
+            return {
+                "content": base64.b64encode(readme.encode()).decode(),
+                "html_url": "https://github.com/example/project/blob/main/README.md",
+            }
 
         collector = GitHubCollector({"query": "topic:python"}, fetch)
         item = {"title": "example/project"}
         collector.enrich(item)
         self.assertIn("A detailed project overview", item["readme_text"])
+        self.assertEqual(
+            item["readme_url"],
+            "https://github.com/example/project/blob/main/README.md",
+        )
         self.assertIn("/repos/example/project/readme", calls[0])
+
+    def test_github_collector_rejects_invalid_readme_content(self):
+        collector = GitHubCollector(
+            {"query": "topic:python"},
+            lambda _url: {
+                "content": "not base64!",
+                "html_url": "https://github.com/example/project/blob/main/README.md",
+            },
+        )
+        item = {"title": "example/project"}
+        collector.enrich(item)
+        self.assertNotIn("readme_text", item)
 
     def test_github_formatter_uses_readme_evidence(self):
         repo = {
@@ -320,17 +339,20 @@ class AutomationTests(unittest.TestCase):
             "forks": 762,
             "topics": ["agents", "api-integration"],
             "readme_text": (
+                "## Overview\n"
                 "Corsair is a fully-featured product integration platform with a seamless DX. "
                 "Build anything, from an agent working across all your integrations to a "
-                "multi-tenant dashboard for your users to connect to anything.\\n\\n"
-                "Most agent integration tools are MCP-only. Corsair is built on a REST API, "
+                "multi-tenant dashboard for your users to connect to anything.\n\n"
+                "## Features\n"
+                "- Most agent integration tools are MCP-only. Corsair is built on a REST API, "
                 "so the same integration layer works for agents, backend services, and dashboards."
             ),
         }
         text = format_post("github-radar", repo, "GitHub Radar")
-        self.assertIn("لایهٔ اتصال میان نرم‌افزارها و سرویس‌های مختلف", text)
+        self.assertIn("Corsair is a fully-featured product integration platform", text)
         self.assertIn("REST API", text)
-        self.assertNotIn("از توضیح سازنده و برچسب‌های مخزن", text)
+        self.assertIn("نقل\u200cقول", text)
+        self.assertNotIn("لایهٔ اتصال میان نرم\u200cافزارها", text)
 
     def test_each_channel_formats_safe_persian_html(self):
         repo = {
@@ -354,8 +376,8 @@ class AutomationTests(unittest.TestCase):
                     self.assertIn('<a href="https://github.com/example/project">', text)
                 self.assertLessEqual(len(text), 3900)
         api_text = format_post("free-api-radar", repo, "عنوان کانال")
-        self.assertIn("Pricing or free-tier limits could not be verified.", api_text)
-        self.assertIn("Free and open source", api_text)
+        self.assertIn("رایگان\u200cبودن یک سرویس میزبانی\u200cشده را تأیید نمی\u200cکند", api_text)
+        self.assertIn("محدودیت درخواست و شرایط سرویس میزبانی\u200cشده نیز", api_text)
 
     def test_github_post_has_prominent_clickable_project_and_clear_sections(self):
         repo = {
@@ -371,10 +393,10 @@ class AutomationTests(unittest.TestCase):
         }
         text = format_post("github-radar", repo, "GitHub Radar")
         self.assertEqual(text.splitlines()[:2], ["<b>🔎 example/project</b>", "https://github.com/example/project"])
-        self.assertIn("📝 معرفی پروژه:", text)
-        self.assertIn("⚙️ چه کاری انجام می‌دهد؟", text)
-        self.assertIn("🎯 مناسب چه کسانی است؟", text)
-        self.assertIn("🛠 زبان برنامه‌نویسی: Python", text)
+        self.assertIn("توضیح رسمی ثبت\u200cشده در GitHub", text)
+        self.assertIn("README در دسترس نبود", text)
+        self.assertNotIn("🎯 مناسب چه کسانی است؟", text)
+        self.assertIn("🛠 زبان اصلی ثبت\u200cشده در GitHub: Python", text)
         self.assertIn("مجوز از طریق اطلاعات عمومی GitHub قابل تأیید نیست", text)
         self.assertIn("https://github.com/example/project", text.splitlines()[1])
         self.assertIn("#GitHubRadar", text)
@@ -546,6 +568,42 @@ class AutomationTests(unittest.TestCase):
                 collector.return_value.collect.assert_called_once_with(
                     exclude_ids={"published/tool"}
                 )
+
+    def test_published_item_is_not_enriched_or_sent_again(self):
+        from src import main
+
+        repo = {
+            "id": "published/project",
+            "title": "published/project",
+            "url": "https://github.com/published/project",
+            "description": "Already published.",
+        }
+        history = {
+            "version": 1,
+            "channels": {
+                "github-radar": {
+                    fingerprint(repo): {
+                        "id": repo["id"],
+                        "status": "published",
+                    }
+                }
+            },
+        }
+        with tempfile.TemporaryDirectory() as directory:
+            history_path = Path(directory) / "published.json"
+            original = json.dumps(history)
+            history_path.write_text(original, encoding="utf-8")
+            with (
+                patch.object(main, "HISTORY_PATH", history_path),
+                patch.object(main, "_collector") as collector,
+                patch.object(main, "TelegramSender") as sender,
+                patch.dict(os.environ, {}, clear=True),
+            ):
+                collector.return_value.collect.return_value = [repo]
+                self.assertFalse(main.run_channel("github-radar"))
+                collector.return_value.enrich.assert_not_called()
+                sender.assert_not_called()
+                self.assertEqual(history_path.read_text(encoding="utf-8"), original)
 
     def test_definite_telegram_rejection_releases_reservation(self):
         from src import main

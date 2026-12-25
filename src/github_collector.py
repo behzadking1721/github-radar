@@ -109,11 +109,15 @@ class GitHubCollector:
         full_name = required_text(item.get("title"), "item.title")
         response = self.request_json(f"https://api.github.com/repos/{full_name}/readme")
         encoded = response.get("content", "")
+        readme_url = response.get("html_url")
+        if isinstance(readme_url, str) and readme_url.startswith("https://"):
+            item["readme_url"] = readme_url
         if isinstance(encoded, str) and encoded.strip():
             try:
-                readme = base64.b64decode(encoded).decode("utf-8", errors="replace")
+                payload = base64.b64decode("".join(encoded.split()), validate=True)
+                readme = payload.decode("utf-8")
             except (ValueError, UnicodeError):
-                readme = ""
+                return item
             if readme.strip():
                 item["readme_text"] = readme[:30000]
         return item

@@ -27,7 +27,7 @@
 | نام secret | مقدار |
 | --- | --- |
 | `TELEGRAM_BOT_TOKEN` | توکن BotFather |
-| `GITHUB_RADAR_CHAT_ID` | شناسه یا نام کاربری کانال GitHub Radar |
+| `RADAR_GITHUB_CHAT_ID` | شناسه یا نام کاربری کانال GitHub Radar |
 | `FREE_API_RADAR_CHAT_ID` | شناسه یا نام کاربری کانال Free API Radar |
 | `FUTURE_TECH_RADAR_CHAT_ID` | شناسه یا نام کاربری کانال Future Tech Radar |
 

@@ -58,6 +58,31 @@ class AutomationTests(unittest.TestCase):
                 self.assertTrue(config["enabled"])
                 self.assertTrue(config["collector"]["query"])
 
+    def test_channel_chat_id_names_match_config_workflow_and_docs(self):
+        root = Path(__file__).resolve().parents[1]
+        channels = {
+            "github_radar.json": ("github-radar", "github-radar.yml"),
+            "free_api_radar.json": ("free-api-radar", "free-api-radar.yml"),
+            "future_tech_radar.json": ("future-tech-radar", "future-tech-radar.yml"),
+        }
+        env_example = (root / ".env.example").read_text(encoding="utf-8")
+        readme = (root / "README.md").read_text(encoding="utf-8")
+
+        for config_name, (channel_id, workflow_name) in channels.items():
+            with self.subTest(channel=channel_id):
+                config = json.loads((root / "config" / config_name).read_text(encoding="utf-8"))
+                chat_id_env = config["chat_id_env"]
+                workflow = (root / ".github" / "workflows" / workflow_name).read_text(
+                    encoding="utf-8"
+                )
+
+                self.assertIn(f"{chat_id_env}=", env_example)
+                self.assertIn(f"`{chat_id_env}`", readme)
+                self.assertIn(
+                    f"{chat_id_env}: ${{{{ secrets.{chat_id_env} }}}}",
+                    workflow,
+                )
+
     def test_github_collector_uses_search_metadata_without_fabrication(self):
         calls = []
 

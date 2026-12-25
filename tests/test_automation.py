@@ -148,7 +148,7 @@ class AutomationTests(unittest.TestCase):
             "topics": ["automation", "agents"],
         }
         text = format_post("github-radar", repo, "GitHub Radar")
-        self.assertTrue(text.startswith("<b>🔎 example/project</b>\\nhttps://github.com/example/project"))
+        self.assertEqual(text.splitlines()[:2], ["<b>🔎 example/project</b>", "https://github.com/example/project"])
         self.assertIn("📝 معرفی پروژه:", text)
         self.assertIn("⚙️ چه کاری انجام می‌دهد؟", text)
         self.assertIn("🎯 مناسب چه کسانی است؟", text)

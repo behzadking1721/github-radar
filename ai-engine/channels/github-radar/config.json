@@ -22,8 +22,8 @@
   },
   "publishing": {
     "posts_per_day_target": 3,
-    "image_enabled": false,
-    "automatic_publish": false
+    "ai_image_generation_enabled": false,
+    "automatic_publish": true
   },
   "prompt_files": [
     "../../core/system.md",
@@ -36,5 +36,5 @@
     "examples.md"
   ],
   "operational_config_reference": "../../../config/github_radar.json",
-  "notes": "Prompt-profile reference only. Runtime loading is not implemented in this phase."
+  "notes": "Prompt-profile reference only. Runtime loading is not implemented in this phase. Existing scheduled Telegram publishing remains controlled by the current GitHub Actions workflow."
 }

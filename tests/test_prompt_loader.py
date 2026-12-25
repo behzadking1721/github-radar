@@ -98,7 +98,7 @@ class PromptLoaderTests(unittest.TestCase):
         })
         self.assertEqual(len(selected), 1)
         self.assertIsInstance(selected[0], OrcaRouterSummaryProvider)
-        self.assertEqual(selected[0].model, "deepseek/deepseek-v4.1-flash-1214-free")
+        self.assertEqual(selected[0].model, "z-ai/glm-5.3-flash-free")
 
         automatic = providers_from_env({"ORCAROUTER_API_KEY": "orca-test"})
         self.assertIsInstance(automatic[0], OrcaRouterSummaryProvider)

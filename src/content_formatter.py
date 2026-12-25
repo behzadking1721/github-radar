@@ -141,7 +141,7 @@ def format_github(item: dict[str, Any], channel_title: str) -> str:
     if isinstance(item.get("forks"), int):
         stats.append(f"🍴 {item['forks']:,}")
     prompt = load_channel_prompt("github-radar")
-    summary = _escape(item.get("persian_summary") or persian_summary(item, system_prompt=prompt), 650)
+    summary = _escape(item.get("persian_summary") or persian_summary(item, system_prompt=prompt), 700)
     hashtags = _github_hashtags(raw_topics)
     lines = [
         f"<b>🔎 {_escape(project, 160)}</b>",

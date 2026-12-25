@@ -46,6 +46,14 @@
         "url": "https://github.com/Zen-Labs-Corp/hatamoto",
         "published_at": "2026-12-25T09:30:55.716687+00:00"
       }
+    },
+    "future-tech-radar": {
+      "ecd730f220a199e975f8e5bed891b9f65977a38f30e64108584b00a060c4ad0c": {
+        "id": "renezander030/capcut-cli",
+        "title": "renezander030/capcut-cli",
+        "url": "https://github.com/renezander030/capcut-cli",
+        "published_at": "2026-12-25T10:51:40.476495+00:00"
+      }
     }
   }
 }

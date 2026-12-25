@@ -151,6 +151,9 @@ class AutomationTests(unittest.TestCase):
         self.assertIn("🎯 مناسب چه کسانی است؟", text)
         self.assertIn("🛠 زبان برنامه‌نویسی: Python", text)
         self.assertIn("مجوز از طریق اطلاعات عمومی GitHub قابل تأیید نیست", text)
+        self.assertIn("https://github.com/example/project", text.splitlines()[1])
+        self.assertIn("#GitHubRadar", text)
+        self.assertIn("#OpenSource", text)
         self.assertEqual(text.count("A useful open source project."), 1)
         self.assertNotIn("کاربرد عملی را با توجه به توضیح", text)
 
@@ -207,6 +210,7 @@ class AutomationTests(unittest.TestCase):
         self.assertIn(token, seen["url"])
         self.assertEqual(seen["payload"]["chat_id"], "-100123")
         self.assertEqual(seen["payload"]["parse_mode"], "HTML")
+        self.assertFalse(seen["payload"]["disable_web_page_preview"])
         self.assertEqual(seen["timeout"], 20)
 
     def test_telegram_sender_retries_temporary_api_errors(self):

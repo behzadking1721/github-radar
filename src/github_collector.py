@@ -4,6 +4,7 @@ import base64
 from typing import Any
 from urllib.parse import quote
 
+from src.project_selector import score_repository
 from src.utils import required_text
 
 
@@ -16,37 +17,53 @@ class GitHubCollector:
         self.config = config
         self.request_json = request_json
 
-    def collect(self) -> list[dict[str, Any]]:
+    def collect(self, exclude_ids: set[str] | None = None) -> list[dict[str, Any]]:
         query = required_text(self.config.get("query"), "collector.query")
         per_page = min(max(int(self.config.get("per_page", 30)), 1), 100)
-        response = self.request_json(
-            "https://api.github.com/search/repositories"
-            f"?q={quote(query)}"
-            f"&sort=updated&order=desc&per_page={per_page}"
+        max_pages = min(max(int(self.config.get("max_pages", 1)), 1), 3)
+        selection = self.config.get("selection", {})
+        if not isinstance(selection, dict):
+            raise ValueError("collector.selection must be an object")
+        candidate_limit = min(
+            max(int(self.config.get("candidate_pool", per_page)), 1),
+            per_page * max_pages,
         )
-        items = response.get("items", [])
-        if not isinstance(items, list):
-            raise ValueError("GitHub repository search returned an invalid item list")
-
+        excluded_ids = {item.strip().lower() for item in (exclude_ids or set()) if isinstance(item, str)}
+        seen_ids: set[str] = set()
         collected: list[dict[str, Any]] = []
-        for repo in items:
-            if not isinstance(repo, dict):
-                continue
-            full_name = repo.get("full_name")
-            url = repo.get("html_url")
-            description = repo.get("description")
-            if not all(isinstance(value, str) and value.strip() for value in (full_name, url, description)):
-                continue
-            license_info = repo.get("license") or {}
-            license_name = license_info.get("spdx_id") if isinstance(license_info, dict) else None
-            if self.config.get("require_license") and (not license_name or license_name == "NOASSERTION"):
-                continue
-            topics = repo.get("topics", [])
-            collected.append(
-                {
-                    "id": full_name.lower(),
-                    "title": full_name,
-                    "url": url,
+        for page in range(1, max_pages + 1):
+            response = self.request_json(
+                "https://api.github.com/search/repositories"
+                f"?q={quote(query)}"
+                f"&sort=stars&order=desc&per_page={per_page}&page={page}"
+            )
+            items = response.get("items", [])
+            if not isinstance(items, list):
+                raise ValueError("GitHub repository search returned an invalid item list")
+
+            for repo in items:
+                if not isinstance(repo, dict):
+                    continue
+                full_name = repo.get("full_name")
+                url = repo.get("html_url")
+                description = repo.get("description")
+                if not all(
+                    isinstance(value, str) and value.strip()
+                    for value in (full_name, url, description)
+                ):
+                    continue
+                identity = full_name.strip().lower()
+                if identity in excluded_ids or identity in seen_ids:
+                    continue
+                seen_ids.add(identity)
+
+                license_info = repo.get("license") or {}
+                license_name = license_info.get("spdx_id") if isinstance(license_info, dict) else None
+                topics = repo.get("topics", [])
+                item = {
+                    "id": identity,
+                    "title": full_name.strip(),
+                    "url": url.strip(),
                     "description": description.strip(),
                     "language": repo.get("language"),
                     "stars": repo.get("stargazers_count"),
@@ -56,11 +73,36 @@ class GitHubCollector:
                     "topics": [topic for topic in topics if isinstance(topic, str)][:8]
                     if isinstance(topics, list)
                     else [],
+                    "created_at": repo.get("created_at"),
+                    "pushed_at": repo.get("pushed_at"),
                     "updated_at": repo.get("updated_at"),
+                    "archived": repo.get("archived"),
+                    "fork": repo.get("fork"),
                     "source": "github",
                 }
-            )
-        return collected
+                score = score_repository(
+                    item,
+                    selection,
+                    require_license=bool(self.config.get("require_license")),
+                )
+                if score is None:
+                    continue
+                item["selection_score"], item["selection_reasons"] = score
+                collected.append(item)
+                if len(collected) >= candidate_limit:
+                    break
+
+            if len(collected) >= candidate_limit or len(items) < per_page:
+                break
+
+        return sorted(
+            collected,
+            key=lambda item: (
+                -item["selection_score"],
+                -(item["stars"] if isinstance(item["stars"], int) else 0),
+                item["id"],
+            ),
+        )
 
     def enrich(self, item: dict[str, Any]) -> dict[str, Any]:
         """Fetch README only for the single selected repository."""

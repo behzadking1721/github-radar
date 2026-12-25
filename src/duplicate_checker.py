@@ -27,6 +27,16 @@ class DuplicateChecker:
     def contains(self, item: dict[str, Any]) -> bool:
         return fingerprint(item) in self.items
 
+    @property
+    def known_ids(self) -> set[str]:
+        return {
+            record["id"].strip().lower()
+            for record in self.items.values()
+            if isinstance(record, dict)
+            and isinstance(record.get("id"), str)
+            and record["id"].strip()
+        }
+
     def reserve(self, item: dict[str, Any]) -> None:
         key = fingerprint(item)
         if key in self.items:

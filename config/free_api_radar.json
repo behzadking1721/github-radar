@@ -7,8 +7,15 @@
     "type": "github_api_projects",
     "query": "topic:api topic:self-hosted stars:>50",
     "per_page": 30,
+    "max_pages": 3,
+    "candidate_pool": 30,
     "require_license": true,
-    "verified_catalog": "config/verified_apis.json"
+    "verified_catalog": "config/verified_apis.json",
+    "selection": {
+      "min_stars": 51,
+      "max_inactive_days": 540,
+      "required_topics_all": ["api", "self-hosted"]
+    }
   },
   "style": "cautious",
   "max_post_chars": 3900

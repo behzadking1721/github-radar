@@ -52,11 +52,20 @@ def run_channel(channel_id: str, dry_run: bool = False) -> bool:
     history = load_json(HISTORY_PATH)
     checker = DuplicateChecker(history, channel_id)
     collector = _collector(channel_id, config, env_value("GITHUB_TOKEN"))
-    candidates = collector.collect()
+    candidates = collector.collect(exclude_ids=checker.known_ids)
     item = next((candidate for candidate in candidates if not checker.contains(candidate)), None)
     if item is None:
         LOGGER.info("Channel %s has no new items; nothing published", channel_id)
         return False
+    if "selection_score" in item:
+        reasons = "; ".join(item.get("selection_reasons", []))
+        LOGGER.info(
+            "Selected %s for %s with score %.2f/100 (%s)",
+            item.get("title", item.get("id")),
+            channel_id,
+            item["selection_score"],
+            reasons,
+        )
 
     # README is fetched only for the one item selected for publication.
     enrich = getattr(collector, "enrich", None)

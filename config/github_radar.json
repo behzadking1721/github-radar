@@ -7,7 +7,15 @@
     "type": "github_search",
     "query": "stars:>100 topic:developer-tools",
     "per_page": 30,
-    "require_license": false
+    "max_pages": 3,
+    "candidate_pool": 30,
+    "require_license": true,
+    "selection": {
+      "min_stars": 101,
+      "max_inactive_days": 365,
+      "required_topics_any": ["developer-tools"],
+      "excluded_topics": ["api", "self-hosted", "ai-agent", "llm", "machine-learning", "robotics", "edge-ai"]
+    }
   },
   "style": "professional",
   "max_post_chars": 3900

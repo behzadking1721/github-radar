@@ -5,6 +5,7 @@ from typing import Any
 from urllib.parse import urlparse
 
 from src.github_collector import GitHubCollector
+from src.project_selector import score_verified_api
 from src.utils import load_json, required_text
 
 VERIFIED_FREE_STATUSES = {
@@ -89,11 +90,18 @@ class ApiCollector:
         )
         self.catalog_path = catalog_path
 
-    def collect(self) -> list[dict[str, Any]]:
+    def collect(self, exclude_ids: set[str] | None = None) -> list[dict[str, Any]]:
+        excluded_ids = {item.strip().lower() for item in (exclude_ids or set())}
         external = load_verified_apis(self.catalog_path) if self.catalog_path else []
+        external = [item for item in external if item["id"] not in excluded_ids]
+        for item in external:
+            item["selection_score"], item["selection_reasons"] = score_verified_api(item)
         github = [
             {**item, "source": "github_api_project"}
-            for item in self.collector.collect()
+            for item in self.collector.collect(exclude_ids=excluded_ids)
             if item.get("license")
         ]
-        return external + github
+        return sorted(
+            external + github,
+            key=lambda item: (-item["selection_score"], item["id"]),
+        )

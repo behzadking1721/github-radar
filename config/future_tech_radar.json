@@ -5,9 +5,17 @@
   "chat_id_env": "FUTURE_TECH_RADAR_CHAT_ID",
   "collector": {
     "type": "github_search",
-    "query": "stars:>100 topic:ai-agent",
+    "query": "stars:>100 (topic:ai-agent OR topic:llm OR topic:machine-learning OR topic:robotics OR topic:edge-ai OR topic:automation)",
     "per_page": 30,
-    "require_license": true
+    "max_pages": 3,
+    "candidate_pool": 30,
+    "require_license": true,
+    "selection": {
+      "min_stars": 101,
+      "max_inactive_days": 365,
+      "required_topics_any": ["ai-agent", "llm", "machine-learning", "robotics", "edge-ai", "automation"],
+      "excluded_topics": ["api", "self-hosted"]
+    }
   },
   "style": "practical",
   "max_post_chars": 3900

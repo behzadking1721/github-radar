@@ -4,7 +4,7 @@ import json
 import os
 import tempfile
 import unittest
-from datetime import date
+from datetime import date, datetime, timezone
 from pathlib import Path
 from unittest.mock import patch
 
@@ -12,6 +12,7 @@ from src.api_collector import load_verified_apis
 from src.content_formatter import format_post
 from src.duplicate_checker import DuplicateChecker, fingerprint
 from src.github_collector import GitHubCollector
+from src.project_selector import score_repository, score_verified_api
 from src.schedule import tehran_time_to_utc_hour_minute
 from src.telegram_sender import (
     TelegramDeliveryUncertainError,
@@ -44,7 +45,23 @@ SAMPLE_REPO = {
     "open_issues_count": 2,
     "license": {"spdx_id": "MIT"},
     "topics": ["automation", "python"],
+    "created_at": "2025-01-01T00:00:00Z",
+    "pushed_at": "2026-12-24T00:00:00Z",
+    "updated_at": "2026-12-24T00:00:00Z",
+    "archived": False,
+    "fork": False,
 }
+
+
+def github_repo(name: str, **updates):
+    repo = {
+        **SAMPLE_REPO,
+        "full_name": name,
+        "html_url": f"https://github.com/{name}",
+        "topics": ["developer-tools"],
+    }
+    repo.update(updates)
+    return repo
 
 
 class AutomationTests(unittest.TestCase):
@@ -61,6 +78,9 @@ class AutomationTests(unittest.TestCase):
                 self.assertEqual(config["id"], channel_id)
                 self.assertTrue(config["enabled"])
                 self.assertTrue(config["collector"]["query"])
+                self.assertGreaterEqual(config["collector"]["max_pages"], 1)
+                self.assertLessEqual(config["collector"]["max_pages"], 3)
+                self.assertTrue(config["collector"]["selection"])
 
     def test_channel_chat_id_names_match_config_workflow_and_docs(self):
         root = Path(__file__).resolve().parents[1]
@@ -98,6 +118,179 @@ class AutomationTests(unittest.TestCase):
         self.assertEqual(items[0]["description"], SAMPLE_REPO["description"])
         self.assertEqual(items[0]["license"], "MIT")
         self.assertIn("api.github.com/search/repositories", calls[0])
+        self.assertIn("&page=1", calls[0])
+        self.assertEqual(items[0]["archived"], False)
+        self.assertIn("selection_score", items[0])
+
+    def test_github_collector_pages_past_duplicates_and_irrelevant_results(self):
+        calls = []
+        pages = {
+            1: [
+                github_repo("known/tool"),
+                github_repo("irrelevant/repo", topics=["api", "self-hosted"]),
+            ],
+            2: [
+                github_repo("fresh/two", stargazers_count=400),
+                github_repo("fresh/one", stargazers_count=900),
+            ],
+        }
+
+        def fetch(url):
+            calls.append(url)
+            page = int(url.rsplit("page=", 1)[1])
+            return {"items": pages[page]}
+
+        collector = GitHubCollector(
+            {
+                "query": "topic:developer-tools",
+                "per_page": 2,
+                "max_pages": 3,
+                "candidate_pool": 2,
+                "selection": {
+                    "min_stars": 100,
+                    "max_inactive_days": 365,
+                    "required_topics_any": ["developer-tools"],
+                },
+            },
+            fetch,
+        )
+        items = collector.collect(exclude_ids={"KNOWN/TOOL"})
+
+        self.assertEqual([item["id"] for item in items], ["fresh/one", "fresh/two"])
+        self.assertEqual(len(calls), 2)
+        self.assertIn("&page=1", calls[0])
+        self.assertIn("&page=2", calls[1])
+
+    def test_github_search_page_count_has_a_hard_limit(self):
+        calls = []
+
+        def fetch(url):
+            calls.append(url)
+            page = int(url.rsplit("page=", 1)[1])
+            return {"items": [github_repo(f"archived/repo-{page}", archived=True)]}
+
+        collector = GitHubCollector(
+            {
+                "query": "topic:developer-tools",
+                "per_page": 1,
+                "max_pages": 99,
+                "candidate_pool": 99,
+                "selection": {"required_topics_any": ["developer-tools"]},
+            },
+            fetch,
+        )
+
+        self.assertEqual(collector.collect(), [])
+        self.assertEqual(len(calls), 3)
+
+    def test_repository_filters_archived_forks_stale_and_unqualified_projects(self):
+        now = datetime(2026, 12, 25, tzinfo=timezone.utc)
+        rules = {
+            "min_stars": 100,
+            "max_inactive_days": 365,
+            "required_topics_any": ["developer-tools"],
+            "excluded_topics": ["api", "self-hosted"],
+        }
+        eligible = {
+            "stars": 500,
+            "forks": 100,
+            "license": "MIT",
+            "topics": ["developer-tools"],
+            "created_at": "2025-01-01T00:00:00Z",
+            "pushed_at": "2026-12-20T00:00:00Z",
+            "archived": False,
+            "fork": False,
+        }
+        self.assertIsNotNone(score_repository(eligible, rules, require_license=True, now=now))
+
+        invalid_items = {
+            "archived": {**eligible, "archived": True},
+            "fork": {**eligible, "fork": True},
+            "stale": {**eligible, "pushed_at": "2024-01-01T00:00:00Z"},
+            "too_few_stars": {**eligible, "stars": 99},
+            "no_license": {**eligible, "license": "NOASSERTION"},
+            "wrong_topic": {**eligible, "topics": ["api"]},
+            "excluded_topic": {**eligible, "topics": ["developer-tools", "self-hosted"]},
+            "missing_push_date": {**eligible, "pushed_at": None},
+        }
+        for label, item in invalid_items.items():
+            with self.subTest(reason=label):
+                self.assertIsNone(
+                    score_repository(item, rules, require_license=True, now=now)
+                )
+
+    def test_repository_score_is_deterministic_and_explains_its_factors(self):
+        now = datetime(2026, 12, 25, tzinfo=timezone.utc)
+        rules = {"required_topics_any": ["developer-tools"]}
+        popular = {
+            "stars": 10000,
+            "forks": 1200,
+            "topics": ["developer-tools"],
+            "created_at": "2026-01-01T00:00:00Z",
+            "pushed_at": "2026-12-24T00:00:00Z",
+            "archived": False,
+            "fork": False,
+        }
+        modest = {
+            **popular,
+            "stars": 500,
+            "forks": 20,
+            "created_at": "2024-01-01T00:00:00Z",
+            "pushed_at": "2026-09-01T00:00:00Z",
+        }
+
+        popular_result = score_repository(popular, rules, now=now)
+        modest_result = score_repository(modest, rules, now=now)
+        self.assertIsNotNone(popular_result)
+        self.assertIsNotNone(modest_result)
+        self.assertEqual(popular_result, score_repository(popular, rules, now=now))
+        self.assertGreater(popular_result[0], modest_result[0])
+        self.assertLessEqual(popular_result[0], 100)
+        self.assertTrue(any("stars" in reason for reason in popular_result[1]))
+        self.assertTrue(any("forks" in reason for reason in popular_result[1]))
+        self.assertTrue(any("activity" in reason for reason in popular_result[1]))
+        self.assertTrue(any("average star velocity" in reason for reason in popular_result[1]))
+
+    def test_channel_selection_policies_accept_only_their_topics(self):
+        root = Path(__file__).resolve().parents[1]
+        configs = {
+            filename: json.loads((root / "config" / filename).read_text(encoding="utf-8"))
+            for filename in (
+                "github_radar.json",
+                "free_api_radar.json",
+                "future_tech_radar.json",
+            )
+        }
+        candidates = {
+            "github": {"topics": ["developer-tools"]},
+            "api": {"topics": ["api", "self-hosted"]},
+            "future": {"topics": ["llm"]},
+        }
+        expected_channels = {"github": "github_radar.json", "api": "free_api_radar.json", "future": "future_tech_radar.json"}
+        base = {
+            "stars": 1000,
+            "forks": 50,
+            "license": "MIT",
+            "created_at": "2025-01-01T00:00:00Z",
+            "pushed_at": "2026-12-24T00:00:00Z",
+            "archived": False,
+            "fork": False,
+        }
+        now = datetime(2026, 12, 25, tzinfo=timezone.utc)
+
+        for candidate_name, topics in candidates.items():
+            item = {**base, **topics}
+            expected = expected_channels[candidate_name]
+            for config_name, config in configs.items():
+                collector_config = config["collector"]
+                selected = score_repository(
+                    item,
+                    collector_config["selection"],
+                    require_license=collector_config["require_license"],
+                    now=now,
+                )
+                with self.subTest(candidate=candidate_name, channel=config_name):
+                    self.assertEqual(selected is not None, config_name == expected)
 
     def test_github_collector_fetches_readme_only_when_enrich_is_called(self):
         import base64
@@ -209,6 +402,9 @@ class AutomationTests(unittest.TestCase):
             catalog = Path(directory) / "apis.json"
             catalog.write_text(json.dumps({"apis": [record]}), encoding="utf-8")
             item = load_verified_apis(catalog)[0]
+            score, reasons = score_verified_api(item)
+            self.assertEqual(score, 79.0)
+            self.assertTrue(any("verified free status" in reason for reason in reasons))
             text = format_post("free-api-radar", item, "رادار")
             self.assertIn("Free public API", text)
             self.assertIn("Pricing or free-tier limits could not be verified.", text)
@@ -226,6 +422,7 @@ class AutomationTests(unittest.TestCase):
         github.record(item)
         self.assertTrue(github.contains(item))
         self.assertFalse(api.contains(item))
+        self.assertEqual(github.known_ids, {"example/project"})
 
     def test_duplicate_reservations_preserve_legacy_history_and_channel_scope(self):
         legacy_item = {"id": "legacy/project", "title": "Legacy", "url": "https://github.com/legacy/project"}
@@ -319,6 +516,36 @@ class AutomationTests(unittest.TestCase):
                 self.assertFalse(main.run_channel("github-radar"))
                 sender.assert_called_once_with("test-token")
                 sender.return_value.send.assert_called_once()
+
+    def test_main_excludes_only_the_current_channels_history_from_search(self):
+        from src import main
+
+        github_item = {"id": "published/tool", "url": "https://github.com/published/tool"}
+        api_item = {"id": "api/source", "url": "https://github.com/api/source"}
+        history = {
+            "version": 1,
+            "channels": {
+                "github-radar": {
+                    fingerprint(github_item): {"id": github_item["id"]},
+                },
+                "free-api-radar": {
+                    fingerprint(api_item): {"id": api_item["id"]},
+                },
+            },
+        }
+        with tempfile.TemporaryDirectory() as directory:
+            history_path = Path(directory) / "published.json"
+            history_path.write_text(json.dumps(history), encoding="utf-8")
+            with (
+                patch.object(main, "HISTORY_PATH", history_path),
+                patch.object(main, "_collector") as collector,
+                patch.dict(os.environ, {}, clear=True),
+            ):
+                collector.return_value.collect.return_value = []
+                self.assertFalse(main.run_channel("github-radar"))
+                collector.return_value.collect.assert_called_once_with(
+                    exclude_ids={"published/tool"}
+                )
 
     def test_definite_telegram_rejection_releases_reservation(self):
         from src import main

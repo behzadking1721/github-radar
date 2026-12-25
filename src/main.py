@@ -57,7 +57,9 @@ def run_channel(channel_id: str, dry_run: bool = False) -> bool:
     enrich = getattr(collector, "enrich", None)
     if channel_id == "github-radar" and callable(enrich):
         try:
-            item = enrich(item)
+            enriched_item = enrich(item)
+            if isinstance(enriched_item, dict):
+                item = enriched_item
         except (OSError, RuntimeError, ValueError) as error:
             LOGGER.warning("Could not fetch README for %s: %s", item.get("title"), error)
 

@@ -126,8 +126,42 @@ def github_project_buttons(item: dict[str, Any]) -> dict[str, Any]:
     }
 
 
+def _github_summary_emoji(item: dict[str, Any]) -> str:
+    """Choose one clear, topic-relevant emoji for the GitHub Radar introduction."""
+    topics = {topic.lower().replace("_", "-") for topic in _topics(item)}
+    source = " ".join(
+        str(item.get(key) or "") for key in ("description", "readme_text", "title")
+    ).lower()
+
+    if topics & {"ai", "agents", "ai-agents", "llm", "machine-learning", "coding-agent"} or any(
+        term in source for term in ("artificial intelligence", "coding agent", "code assistant", "large language model")
+    ):
+        return "🤖"
+    if topics & {"security", "cybersecurity", "authentication", "encryption"} or any(
+        term in source for term in ("cybersecurity", "vulnerability scanner", "security tool")
+    ):
+        return "🔐"
+    if topics & {"automation", "workflow-automation", "workflow"} or "automation" in source:
+        return "🔄"
+    if topics & {"data", "analytics", "machine-learning", "data-science"} or any(
+        term in source for term in ("data analytics", "data pipeline", "data processing")
+    ):
+        return "📊"
+    if topics & {"database", "postgresql", "sqlite", "mysql"}:
+        return "🗄️"
+    if topics & {"testing", "test-automation", "qa"}:
+        return "🧪"
+    if topics & {"documentation", "docs"}:
+        return "📚"
+    if topics & {"web", "frontend", "backend", "web-development"}:
+        return "🌐"
+    if topics & {"developer-tools", "cli", "devtools"}:
+        return "⚙️"
+    return "💡"
+
+
 def format_github(item: dict[str, Any], channel_title: str) -> str:
-    """Concise Persian photo caption (<=1024 chars) for GitHub Radar."""
+    """Friendly, evidence-based Persian photo caption (<=1024 chars) for GitHub Radar."""
     from src.persian_summary import persian_summary
 
     project = required_text(item.get("title"), "item.title")
@@ -140,6 +174,10 @@ def format_github(item: dict[str, Any], channel_title: str) -> str:
     if isinstance(item.get("forks"), int):
         stats.append(f"🍴 {item['forks']:,}")
     summary = _escape(item.get("persian_summary") or persian_summary(item), 520)
+    emoji = _github_summary_emoji(item)
+    leading_emojis = ("🤖", "🔐", "🔄", "📊", "🗄️", "🧪", "📚", "🌐", "⚙️", "💡", "🖥️", "🧭", "🔗", "⌨️", "🧩")
+    if not summary.startswith(leading_emojis):
+        summary = f"{emoji} {summary}"
     hashtags = _github_hashtags(raw_topics)
     lines = [
         f"<b>🔎 {_escape(project, 160)}</b>",

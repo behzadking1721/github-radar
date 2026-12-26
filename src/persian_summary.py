@@ -14,14 +14,19 @@ PERSIAN_RE = re.compile(r"[\u0600-\u06FF]")
 LATIN_WORD_RE = re.compile(r"[A-Za-z][A-Za-z0-9_+.#-]*")
 URL_RE = re.compile(r"https?://|www\.", re.IGNORECASE)
 
-SYSTEM_PROMPT = """تو ویراستار فارسی یک کانال معرفی پروژه‌های متن‌باز هستی.
-فقط بر اساس داده‌ای که کاربر می‌دهد، در ۲ یا ۳ جملهٔ کوتاه و روان فارسی توضیح بده پروژه چه کاری می‌کند و برای چه کسی مفید است.
+SYSTEM_PROMPT = """تو نویسندهٔ فارسی کانال GitHub Radar هستی. یک پروژهٔ متن‌باز را مثل یک دوست آگاه و خوش‌بیان برای مخاطب معرفی کن.
+هدف، یک معرفی واقعی و مفید است؛ نه یک جملهٔ کلی مثل «این پروژه یک دستیار هوشمند است».
+از توضیحات GitHub و به‌خصوص README استفاده کن و مهم‌ترین قابلیت‌های مستندشده، روش کار و کاربرد عملی آن را به زبان ساده توضیح بده.
 قواعد قطعی:
-- هیچ قابلیت، عدد، ادعا یا کاربردی خارج از داده نساز.
-- متن انگلیسی را نقل نکن؛ فقط نام خاص پروژه/فناوری می‌تواند انگلیسی بماند.
-- عنوان، فهرست، هشتگ، لینک، Markdown و توضیح اضافه ننویس.
-- حداکثر ۴۲۰ نویسه.
-- اگر داده برای توضیح مطمئن کافی نیست، دقیقاً بنویس: INSUFFICIENT
+- متن خودمانی، روان و قابل‌فهم برای کسی باشد که برنامه‌نویس حرفه‌ای نیست.
+- ۳ تا ۴ بخش کوتاه بنویس؛ هر بخش با یک ایموجی مرتبط و متفاوت شروع شود و یک نکتهٔ واقعی را توضیح دهد.
+- بخش اول معرفی روشن پروژه باشد؛ بخش‌های بعدی قابلیت‌های شاخص، شیوهٔ استفاده یا مزیت‌های مستندشده را توضیح دهند.
+- فقط قابلیت‌هایی را بگو که در اطلاعات ورودی یا README صریحاً آمده‌اند؛ چیزی را حدس نزن و تبلیغ اغراق‌آمیز نکن.
+- اگر اطلاعات فقط از topicها تشکیل شده، آن‌ها را قابلیت قطعی معرفی نکن؛ صادقانه بگو پروژه در چه حوزه‌ای است.
+- نام پروژه‌ها و فناوری‌های خاص می‌توانند انگلیسی بمانند؛ باقی متن فارسی طبیعی باشد.
+- تیتر پرسشی، هشتگ، لینک، Markdown و مقدمهٔ اضافی ننویس.
+- طول کل متن حداکثر ۵۰۰ نویسه باشد.
+- اگر اطلاعات برای معرفی مطمئن کافی نیست، دقیقاً بنویس: INSUFFICIENT
 """
 
 
@@ -266,19 +271,51 @@ def fallback_persian_summary(item: dict[str, Any]) -> str:
     language = str(item.get("language") or "").strip()
     source = (str(item.get("description") or "") + " " + str(item.get("readme_text") or "")).lower()
 
-    # Evidence-backed patterns from the repository description/README take
-    # priority over broad topic labels.
+    # README-backed descriptions take priority over broad topic labels.
     if "jujutsu" in source and any(term in source for term in ("gui", "graphical", "swiftui", "gpui")):
         return (
-            "این پروژه یک رابط گرافیکی برای Jujutsu، ابزار کنترل نسخه، است؛ "
-            "با آن می‌توان تاریخچهٔ تغییرات را دید، تفاوت فایل‌ها را مقایسه کرد و تعارض‌ها را بررسی کرد."
+            "🖥️ این پروژه یک رابط گرافیکی برای Jujutsu، ابزار کنترل نسخه، فراهم می‌کند.\n"
+            "🧭 با آن می‌توان تاریخچهٔ تغییرات را دید، تفاوت فایل‌ها را مقایسه کرد و تعارض‌ها را بررسی کرد؛ "
+            "همه‌چیز از یک محیط تصویری و به‌جای اتکا به خط فرمان انجام می‌شود."
         )
+
+    agent_project = any(term in source for term in ("multi-agent", "multi agent", "autonomous agent", "ai agent"))
+    persistent_memory = any(term in source for term in ("persistent memory", "long-term memory", "long term memory", "memory across sessions"))
+    self_evolving = any(term in source for term in ("self-evolving", "self evolving", "self-improving", "self improving", "self-modifying", "self modifying"))
+    desktop_or_cli = any(term in source for term in ("desktop app", "desktop application", "command-line interface", "command line interface", "cli"))
+    if agent_project and (persistent_memory or self_evolving):
+        sections = [
+            "🤖 این پروژه یک ایجنت هوش مصنوعی برای پیش‌بردن وظایف مختلفه و طبق توضیحات مخزن، می‌تونه از چند ایجنت تخصصی در کنار هم کمک بگیره."
+        ]
+        if persistent_memory:
+            sections.append("🧠 حافظهٔ پایدارش اطلاعات و سابقهٔ کارها رو بین نشست‌های مختلف نگه می‌داره؛ بنابراین لازم نیست هر بار همه‌چیز از اول تعریف بشه.")
+        if self_evolving:
+            sections.append("⚙️ بخش جالب دیگه، قابلیت توسعه‌پذیری و تغییر کنترل‌شدهٔ بخش‌هایی از ساختار یا ابزارهای خودشه؛ جزئیات دقیق این فرایند در README پروژه توضیح داده شده.")
+        if desktop_or_cli:
+            sections.append("💻 برای کار باهاش می‌شه از محیط دسکتاپ یا خط فرمان استفاده کرد.")
+        return "\n".join(sections)
+
     if any(term in source for term in ("integration platform", "third-party api", "third party api")):
-        return "این پروژه برای اتصال نرم‌افزارها و سرویس‌های مختلف ساخته شده و هدفش کم‌کردن کدنویسی جداگانه برای هر اتصال است."
+        return (
+            "🔗 این پروژه برای اتصال نرم‌افزارها و سرویس‌های مختلف ساخته شده.\n"
+            "⚙️ به‌جای نوشتن اتصال جداگانه برای هر سرویس، می‌تونه فرایند ارتباط بین ابزارها رو ساده‌تر کنه؛ "
+            "برای دیدن اتصال‌های پشتیبانی‌شده باید فهرست و مستندات خود مخزن رو بررسی کرد."
+        )
     if any(term in source for term in ("workflow automation", "automate workflows", "automation platform")):
-        return "این پروژه برای خودکارکردن فرایندهای تکراری و ساخت گردش‌کارهای خودکار کاربرد دارد."
+        return (
+            "🔄 این پروژه برای خودکارکردن فرایندها و کارهای تکراری طراحی شده؛ کارهایی که معمولاً باید چند مرحلهٔ دستی براشون انجام بدی.\n"
+            "⚙️ می‌تونه به ساخت گردش‌کارهایی کمک کنه که چند کار یا سرویس رو به هم وصل می‌کنن. "
+            "جزئیات قابلیت‌ها به ابزارها و اتصال‌هایی بستگی داره که README معرفی کرده."
+        )
     if any(term in source for term in ("coding agent", "ai coding", "code assistant", "terminal agent")):
-        return "این پروژه یک دستیار برنامه‌نویسی مبتنی بر هوش مصنوعی است و برای کمک به نوشتن، بررسی یا اصلاح کد در محیط توسعه کاربرد دارد."
+        sections = [
+            "🤖 این ابزار یک دستیار یا ایجنت برنامه‌نویسی مبتنی بر هوش مصنوعیه که برای همراهی توسعه‌دهنده‌ها در فرایند کدنویسی ساخته شده."
+        ]
+        if any(term in source for term in ("refactor", "code review", "review code", "debugging", "debug code")):
+            sections.append("🧩 طبق توضیحات پروژه، در کارهایی مثل بازبینی، عیب‌یابی یا مرتب‌سازی کد هم می‌تونه کمک‌کننده باشه.")
+        if any(term in source for term in ("terminal", "command line", "cli")):
+            sections.append("⌨️ امکان کار از طریق ترمینال یا خط فرمان هم در نظر گرفته شده؛ بنابراین ابزار می‌تونه بخشی از جریان کاری توسعه‌دهنده باشه.")
+        return "\n".join(sections)
 
     topic_descriptions = {
         "automation": "خودکارسازی فرایندها و کارهای تکراری",
@@ -306,9 +343,9 @@ def fallback_persian_summary(item: dict[str, Any]) -> str:
     if described_topics:
         topic_text = "، ".join(described_topics[:3])
         return (
-            f"💡 این پروژه به حوزهٔ {topic_text} مربوط است. "
-            "این برچسب‌ها حوزهٔ کلی مخزن را نشان می‌دهند، نه فهرست قابلیت‌های قطعی؛ "
-            "برای شناخت امکانات دقیق، مستندات رسمی (README) و نمونه‌های خود پروژه را ببینید."
+            f"این پروژه بیشتر در زمینهٔ {topic_text} قرار می‌گیرد. "
+            "اگر با این حوزه سروکار دارید، می‌تواند ارزش بررسی داشته باشد؛ "
+            "برای دیدن امکانات دقیقش، نگاهی به مستندات رسمی (README) و نمونه‌های خود پروژه بیندازید."
         )
 
     details = []
@@ -317,8 +354,8 @@ def fallback_persian_summary(item: dict[str, Any]) -> str:
     if language:
         details.append(f"زبان اصلی آن {language} است")
     if details:
-        return "این پروژهٔ متن‌باز در GitHub معرفی شده است؛ " + " و ".join(details) + ". برای شناخت کاربرد دقیق، مستندات رسمی پروژه را ببینید."
-    return "این پروژهٔ متن‌باز در GitHub معرفی شده است؛ برای شناخت کاربرد دقیق و امکانات آن، مستندات رسمی پروژه را ببینید."
+        return "این پروژه در GitHub منتشر شده و " + " و ".join(details) + ". برای آشنایی با کاربرد واقعی و امکاناتش، README مخزن را ببینید."
+    return "اطلاعات عمومی این مخزن برای توضیح دقیق کاربردش کافی نیست؛ اگر موضوعش برایتان جالب است، README پروژه بهترین نقطهٔ شروع است."
 
 
 def providers_from_env(env: dict[str, str] | None = None) -> list[SummaryProvider]:

@@ -108,6 +108,8 @@ class AutomationTests(unittest.TestCase):
         }
         text = format_post("github-radar", repo, "GitHub Radar")
         self.assertIn("اتصال نرم‌افزارها و سرویس‌های مختلف", text)
+        self.assertIn("\n\n🔗", text)
+        self.assertNotIn("🤖 🔗", text)
         self.assertNotIn("Connect your users", text)
         self.assertNotIn("fully-featured", text)
         self.assertLessEqual(len(text), 1024)

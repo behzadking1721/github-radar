@@ -192,43 +192,99 @@ def format_api(item: dict[str, Any], channel_title: str) -> str:
 
 
 def _format_verified_external_api(item: dict[str, Any], channel_title: str) -> str:
-    description = _escape(required_text(item.get("description"), "item.description"))
+    name = _escape(required_text(item.get("title"), "item.title"), 160)
+    description = _escape(required_text(item.get("description"), "item.description"), 900)
     applications = item.get("applications", [])
     if not isinstance(applications, list) or not applications:
         raise ValueError("Verified API must list its practical applications")
-    uses = "، ".join(_escape(value, 100) for value in applications[:5])
-    limits = item.get("request_limits")
-    limits_text = (
-        _escape(limits, 300)
-        if isinstance(limits, str) and limits.strip()
-        else "Pricing or free-tier limits could not be verified."
+    uses = "، ".join(_escape(value, 120) for value in applications[:5])
+    free_quota = _escape(required_text(item.get("free_quota"), "item.free_quota"), 450)
+    quota_period = _escape(required_text(item.get("quota_period"), "item.quota_period"), 100)
+    token_quota = item.get("token_quota")
+    token_period = item.get("token_quota_period")
+    token_line = ""
+    if isinstance(token_quota, int) and not isinstance(token_quota, bool):
+        token_line = f"🪙 سهمیهٔ توکن: {token_quota:,}"
+        if token_period:
+            token_line += f" در {_escape(token_period, 80)}"
+        token_line += " (این عدد سهمیهٔ مصرف است، نه اندازهٔ Context Window)."
+    context_window = item.get("context_window")
+    context_line = (
+        f"🧠 پنجرهٔ Context: {_escape(context_window, 160)}"
+        if isinstance(context_window, str) and context_window.strip()
+        else "🧠 اندازهٔ Context Window در منبع رسمی مشخص نشده است."
     )
-    registration = "بله" if item.get("registration_required") else "خیر"
-    api_key = "بله" if item.get("api_key_required") else "خیر"
+    rate_limits = item.get("rate_limits") or item.get("request_limits")
+    rate_line = (
+        f"🚦 محدودیت سرعت: {_escape(rate_limits, 350)}"
+        if isinstance(rate_limits, str) and rate_limits.strip()
+        else "🚦 سقف درخواست در دقیقه/روز در منبع رسمی مشخص نشده است."
+    )
+    restrictions = _escape(required_text(item.get("restrictions"), "item.restrictions"), 500)
+    region = item.get("region_restrictions")
+    region_line = (
+        f"🌍 محدودیت منطقه‌ای: {_escape(region, 250)}"
+        if isinstance(region, str) and region.strip()
+        else "🌍 محدودیت منطقه‌ای جداگانه‌ای در منبع بررسی‌شده ذکر نشده؛ قبل از ثبت‌نام شرایط کشور خودتان را چک کنید."
+    )
+    commercial = item.get("commercial_use")
+    commercial_line = (
+        f"🏢 استفادهٔ تجاری: {_escape(commercial, 250)}"
+        if isinstance(commercial, str) and commercial.strip()
+        else "🏢 شرایط استفادهٔ تجاری را باید در Terms رسمی سرویس بررسی کنید."
+    )
+    registration = "لازم است" if item.get("registration_required") else "لازم نیست"
+    api_key = "لازم است" if item.get("api_key_required") else "لازم نیست"
+    card = "لازم است" if item.get("card_required") else "طبق منبع بررسی‌شده لازم نیست"
+    steps = item.get("setup_steps", [])
+    if not isinstance(steps, list) or not steps:
+        raise ValueError("Verified API must include practical setup_steps")
+    setup = "\\n".join(
+        f"{index + 1}. {_escape(step, 240)}" for index, step in enumerate(steps[:5])
+    )
     docs = _link("مستندات رسمی", required_text(item.get("docs_url"), "item.docs_url"))
-    api_link = _link("وب‌سایت/API", required_text(item.get("url"), "item.url"))
+    api_link = _link("وب‌سایت سرویس", required_text(item.get("url"), "item.url"))
+    signup = item.get("signup_url")
+    signup_line = f"🧾 {_link('ثبت‌نام / دریافت API Key', signup)}" if signup else ""
     evidence = _link(
-        "منبع وضعیت هزینه",
+        "صفحهٔ رسمی قیمت‌گذاری",
         required_text(item.get("pricing_evidence_url"), "item.pricing_evidence_url"),
     )
-    return "\n".join(
-        [
-            f"<b>{_escape(channel_title, 100)}</b>",
-            "",
-            f"📌 API: <b>{_escape(required_text(item.get('title'), 'item.title'), 160)}</b>",
-            "",
-            "📝 کارکرد:",
-            description,
-            f"⚙️ کاربردها: {uses}",
-            f"💳 وضعیت: {_escape(required_text(item.get('free_status'), 'item.free_status'), 100)}",
-            f"🔎 پشتوانهٔ قیمت: {_escape(required_text(item.get('pricing_evidence'), 'item.pricing_evidence'))} ({evidence})",
-            f"🪪 ثبت‌نام لازم است؟ {registration} | کلید API لازم است؟ {api_key}",
-            f"⏱ محدودیت رسمی: {limits_text}",
-            f"⚠️ محدودیت‌های مهم: {_escape(required_text(item.get('restrictions'), 'item.restrictions'))}",
-            f"📚 {docs}",
-            f"🔗 {api_link}",
-        ]
-    )
+    pricing = _escape(required_text(item.get("pricing_evidence"), "item.pricing_evidence"), 450)
+    verified = _escape(required_text(item.get("last_verified"), "item.last_verified"), 20)
+    lines = [
+        f"<b>🛰 {_escape(channel_title, 100)} | {name}</b>",
+        "",
+        f"👋 {description}",
+        "",
+        f"💡 به درد این کارها می‌خوره: {uses}.",
+        "",
+        "🚀 برای راه‌اندازی:",
+        setup,
+        f"🪪 ثبت‌نام: {registration} | کلید API: {api_key} | کارت بانکی: {card}",
+        "",
+        f"🎁 سهمیهٔ رایگان: {free_quota}",
+        f"🗓 دورهٔ محاسبه/تمدید سهمیه: {quota_period}",
+    ]
+    if token_line:
+        lines.append(token_line)
+    lines.extend([
+        context_line,
+        rate_line,
+        "",
+        f"⚠️ چند نکته قبل از استفاده: {restrictions}",
+        region_line,
+        commercial_line,
+        "",
+        f"🔍 وضعیت رایگان‌بودن: {_escape(required_text(item.get('free_status'), 'item.free_status'), 100)}؛ {pricing} ({evidence})",
+        f"📅 آخرین بررسی اطلاعات: {verified}",
+        "",
+        f"🌐 {api_link}",
+        f"📚 {docs}",
+    ])
+    if signup_line:
+        lines.append(signup_line)
+    return "\\n".join(lines)
 
 
 def format_future_tech(item: dict[str, Any], channel_title: str) -> str:

@@ -335,14 +335,14 @@ class AutomationTests(unittest.TestCase):
             self.assertIn("Free public API", text)
             self.assertIn("۱۰۰ هزار درخواست در ماه", text)
             self.assertIn("۱,۰۰۰,۰۰۰", text)
-            self.assertIn("پنجرهٔ Context", text)
+            self.assertIn("اندازهٔ Context Window", text)
             self.assertIn("برای شروع:", text)
             self.assertIn("به درد این کارها می‌خوره", text)
             self.assertNotIn("\\n\\n", text)
             self.assertIn("کارت بانکی: مشخص نشده", text)
-            self.assertIn("ثبت‌نام / دریافت API Key", text)
+            self.assertIn("ثبت‌نام و دریافت کلید", text)
             self.assertIn("آخرین بررسی: 2026-12-26", text)
-            self.assertNotIn("\\\\n", text)
+            self.assertNotIn("\\n", text)
             record["free_status"] = "Trial credits only"
             catalog.write_text(json.dumps({"apis": [record]}), encoding="utf-8")
             with self.assertRaises(ValueError):

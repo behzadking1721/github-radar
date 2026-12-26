@@ -59,13 +59,32 @@ class FriendlyGitHubCaptionTests(unittest.TestCase):
     def test_ai_prompt_requires_friendly_evidence_based_copy(self):
         self.assertIn("خودمانی", SYSTEM_PROMPT)
         self.assertIn("هیچ قابلیت", SYSTEM_PROMPT)
-        self.assertIn("ایموجی مرتبط را قالب انتشار اضافه می‌کند", SYSTEM_PROMPT)
+        self.assertIn("۳ تا ۴ بخش کوتاه", SYSTEM_PROMPT)
+        self.assertIn("README", SYSTEM_PROMPT)
+        self.assertIn("ایموجی مرتبط و متفاوت", SYSTEM_PROMPT)
 
     def test_fallback_is_friendly_and_does_not_overclaim_topics(self):
         summary = fallback_persian_summary({"topics": ["automation"], "language": "Python"})
         self.assertIn("اگر با این حوزه سروکار دارید", summary)
         self.assertIn("README", summary)
         self.assertNotIn("💡", summary)
+
+    def test_agent_summary_uses_multiple_readme_backed_sections(self):
+        item = {
+            "description": "An autonomous multi-agent AI system.",
+            "readme_text": (
+                "Ouroboros is a self-evolving AI agent with persistent memory across sessions. "
+                "It can coordinate multiple specialized agents, modify its own tools and code, "
+                "and run as a desktop app or command-line interface (CLI)."
+            ),
+        }
+        summary = fallback_persian_summary(item)
+        self.assertIn("🤖", summary)
+        self.assertIn("🧠", summary)
+        self.assertIn("⚙️", summary)
+        self.assertIn("💻", summary)
+        self.assertIn("\\n", summary)
+        self.assertLessEqual(len(summary), 520)
 
     def test_image_and_buttons_remain_unchanged(self):
         self.assertEqual(

@@ -317,7 +317,7 @@ class AutomationTests(unittest.TestCase):
             "token_quota_period": "ماهانه",
             "context_window": "۱۲۸ هزار توکن برای هر درخواست",
             "rate_limits": "۶۰ درخواست در دقیقه",
-            "card_required": False,
+            "card_required": None,
             "setup_steps": ["در سایت ثبت‌نام کن", "از داشبورد یک API Key بساز", "کلید را در برنامه قرار بده"],
             "signup_url": "https://example.org/signup",
             "region_restrictions": "در کشورهای پشتیبانی‌شده قابل استفاده است.",
@@ -337,6 +337,7 @@ class AutomationTests(unittest.TestCase):
             self.assertIn("۱,۰۰۰,۰۰۰", text)
             self.assertIn("پنجرهٔ Context", text)
             self.assertIn("برای راه‌اندازی", text)
+            self.assertIn("کارت بانکی: در منبع رسمی روشن نشده", text)
             self.assertIn("ثبت‌نام / دریافت API Key", text)
             self.assertIn("آخرین بررسی اطلاعات: 2026-12-26", text)
             self.assertNotIn("\\\\n", text)

@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import html
 from typing import Any
-from urllib.parse import urlparse
+from urllib.parse import quote, urlparse
 
 from src.utils import required_text
 
@@ -102,63 +102,65 @@ def _github_hashtags(topics: list[str]) -> str:
     return " ".join(tags)
 
 
+def github_project_image_url(item: dict[str, Any]) -> str:
+    """GitHub-generated social preview for the repository."""
+    if isinstance(item.get("image_url"), str) and item["image_url"].startswith("https://"):
+        return item["image_url"]
+    title = required_text(item.get("title"), "item.title").strip("/")
+    parts = title.split("/")
+    if len(parts) != 2 or not all(parts):
+        raise ValueError("GitHub project title must be owner/repository")
+    return "https://opengraph.githubassets.com/1/" + "/".join(quote(part, safe="") for part in parts)
+
+
+def github_project_buttons(item: dict[str, Any]) -> dict[str, Any]:
+    project_url = required_text(item.get("url"), "item.url")
+    _safe_url(project_url)
+    title = required_text(item.get("title"), "item.title")
+    share_url = "https://t.me/share/url?url=" + quote(project_url, safe="") + "&text=" + quote(title, safe="")
+    return {
+        "inline_keyboard": [[
+            {"text": "مشاهده پروژه", "url": project_url},
+            {"text": "↗️ اشتراک‌گذاری", "url": share_url},
+        ]]
+    }
+
+
 def format_github(item: dict[str, Any], channel_title: str) -> str:
-    description = _escape(item.get("description") or "توضیح کوتاهی از سوی سازنده ثبت نشده است.")
-    raw_topics = _topics(item)
-    topics = "، ".join(_escape(topic, 60) for topic in raw_topics[:6]) if raw_topics else UNKNOWN
-    language = _escape(item.get("language") or UNKNOWN, 100)
-    stats = []
-    for key, label in (("stars", "ستاره"), ("forks", "انشعاب")):
-        value = item.get(key)
-        if isinstance(value, int) and value >= 0:
-            stats.append(f"{label}: {value:,}")
+    """Concise Persian photo caption (<=1024 chars) for GitHub Radar."""
+    from src.persian_summary import persian_summary
 
     project = required_text(item.get("title"), "item.title")
-    project_url = required_text(item.get("url"), "item.url")
-    evidence = _readme_evidence(item.get("readme_text"))
+    raw_topics = _topics(item)
+    language = _escape(item.get("language") or "اعلام نشده", 60)
+    license_name = _escape(item.get("license"), 60) if item.get("license") and str(item["license"]).upper() not in {"NOASSERTION", "NONE", "NULL"} else "بررسی در مخزن"
+    stats = []
+    if isinstance(item.get("stars"), int):
+        stats.append(f"⭐ {item['stars']:,}")
+    if isinstance(item.get("forks"), int):
+        stats.append(f"🍴 {item['forks']:,}")
+    summary = _escape(item.get("persian_summary") or persian_summary(item), 520)
+    hashtags = _github_hashtags(raw_topics)
     lines = [
         f"<b>🔎 {_escape(project, 160)}</b>",
-        project_url,
         "",
-        f"<b>{_escape(channel_title, 100)}</b>",
+        summary,
         "",
-        "📝 معرفی پروژه:",
-        description,
+        "<blockquote>" + "  ·  ".join(stats or ["آمار اعلام نشده"]) + f"\n🛠 {language}  ·  📄 {license_name}</blockquote>",
         "",
+        hashtags,
     ]
-    if evidence:
-        lines.extend([
-            "⚙️ چه کاری انجام می‌دهد؟",
-            _practical_readme_summary(item.get("readme_text"), description),
-            "",
-            "📖 نکته‌های مستندات رسمی (README):",
-        ])
-        lines.extend(f"• {_escape(paragraph, 420)}" for paragraph in evidence[:3])
-    else:
-        lines.extend([
-            "⚙️ چه کاری انجام می‌دهد؟",
-            "README قابل دریافت نبود؛ بنابراین فعلاً فقط می‌توان گفت:",
-            "• کاربرد دقیق و امکانات عملی هنوز از مستندات قابل تأیید نیست.",
-        ])
-
-    lines.extend([
-        "",
-        "🎯 مناسب چه کسانی است؟",
-        (
-            "کاربرانی که از Jujutsu (jj) برای کنترل نسخه استفاده می‌کنند و رابط گرافیکی برای مشاهدهٔ تاریخچه، مقایسهٔ تغییرات و حل تعارض‌ها می‌خواهند."
-            if "jujutsu" in (str(item.get("readme_text", "")) + description).lower()
-            else "مخاطب هدف را باید با توجه به کاربرد اعلام‌شده و نمونه‌های رسمی پروژه مشخص کرد."
-        ),
-        "",
-        f"🛠 زبان برنامه‌نویسی: {language}",
-        f"📄 مجوز: {_license_text(item.get('license'))}",
-        f"🧩 برچسب‌ها: {topics}",
-        f"⭐ آمار GitHub: {_escape(' | '.join(stats) if stats else UNKNOWN, 120)}",
-        "",
-        _github_hashtags(raw_topics),
-    ])
-    return "\n".join(lines)
-
+    text = "\n".join(lines)
+    # Telegram photo captions are limited to 1024 characters. Trim the
+    # summary first so a long model answer can never break publishing.
+    while len(text) > 1024 and len(summary) > 80:
+        summary = summary[: max(80, len(summary) - 80)].rstrip(" ،؛") + "…"
+        lines[2] = summary
+        text = "\n".join(lines)
+    if len(text) > 1024:
+        lines = lines[:-2]
+        text = "\n".join(lines)
+    return text[:1024]
 
 def format_api(item: dict[str, Any], channel_title: str) -> str:
     if item.get("source") == "verified_external_api":
@@ -268,6 +270,7 @@ def format_post(
     except KeyError as error:
         raise ValueError(f"Unsupported channel: {channel_id}") from error
     text = formatter(item, channel_title)
-    if len(text) > min(max_chars, 3900):
+    limit = 1024 if channel_id == "github-radar" else min(max_chars, 3900)
+    if len(text) > limit:
         raise ValueError("Formatted message exceeds Telegram's safe character limit")
     return text

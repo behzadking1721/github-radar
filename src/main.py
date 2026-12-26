@@ -8,10 +8,10 @@ from pathlib import Path
 from typing import Any
 
 from src.api_collector import ApiCollector
-from src.content_formatter import format_post
+from src.content_formatter import format_post, github_project_buttons, github_project_image_url
 from src.duplicate_checker import DuplicateChecker
 from src.future_tech_collector import FutureTechCollector
-from src.github_collector import GitHubCollector, request_github_json
+from src.github_collector import GitHubCollector, post_github_json, request_github_json
 from src.telegram_sender import TelegramError, TelegramSender
 from src.utils import LOGGER, ROOT, env_value, load_json, write_json
 
@@ -28,7 +28,7 @@ def _collector(channel_id: str, config: dict[str, Any], token: str) -> Any:
     request_json = lambda url: request_github_json(url, token)
     collector_config = config["collector"]
     if collector_type == "github_search":
-        return GitHubCollector(collector_config, request_json)
+        return GitHubCollector(collector_config, request_json, lambda url, payload: post_github_json(url, payload, token))
     if collector_type == "github_api_projects":
         catalog = collector_config.get("verified_catalog")
         catalog_path = ROOT / catalog if isinstance(catalog, str) and catalog else None
@@ -69,8 +69,14 @@ def run_channel(channel_id: str, dry_run: bool = False) -> bool:
         str(config.get("title", channel_id)),
         int(config.get("max_post_chars", 3900)),
     )
+    image_url = github_project_image_url(item) if channel_id == "github-radar" else None
+    buttons = github_project_buttons(item) if channel_id == "github-radar" else None
     if dry_run:
+        if image_url:
+            print(f"IMAGE: {image_url}")
         print(text)
+        if buttons:
+            print("BUTTONS: مشاهده پروژه | ↗️ اشتراک‌گذاری")
         LOGGER.info("Dry run for %s; no message sent and no history recorded", channel_id)
         return False
 
@@ -84,12 +90,16 @@ def run_channel(channel_id: str, dry_run: bool = False) -> bool:
         LOGGER.error("Channel %s skipped: %s is not configured", channel_id, chat_env or "channel ID")
         return False
 
+    sender = TelegramSender(token)
     try:
-        TelegramSender(token).send(
-            chat_id,
-            text,
-            disable_web_page_preview=(channel_id != "github-radar"),
-        )
+        if channel_id == "github-radar" and image_url:
+            try:
+                sender.send_photo(chat_id, image_url, text, reply_markup=buttons)
+            except TelegramError:
+                LOGGER.warning("Project image failed for %s; falling back to text", item.get("title"))
+                sender.send(chat_id, text, disable_web_page_preview=True, reply_markup=buttons)
+        else:
+            sender.send(chat_id, text, disable_web_page_preview=True)
     except TelegramError as error:
         LOGGER.error("Channel %s was not published: %s", channel_id, error)
         raise

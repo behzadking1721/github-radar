@@ -37,6 +37,7 @@ jobs:
           RADAR_GITHUB_CHAT_ID: ${{ secrets.RADAR_GITHUB_CHAT_ID }}
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           DRY_RUN: ${{ inputs.dry_run }}
+          PERSIAN_SUMMARY_PROVIDER: none
         run: |
           args=(--channel github-radar)
           if [[ "$GITHUB_EVENT_NAME" == "workflow_dispatch" && "$DRY_RUN" == "true" ]]; then

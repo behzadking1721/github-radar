@@ -12,9 +12,11 @@ class GitHubCollector:
         self,
         config: dict[str, Any],
         request_json: Any,
+        post_json: Any = None,
     ):
         self.config = config
         self.request_json = request_json
+        self.post_json = post_json
 
     def collect(self) -> list[dict[str, Any]]:
         query = required_text(self.config.get("query"), "collector.query")
@@ -74,6 +76,23 @@ class GitHubCollector:
                 readme = ""
             if readme.strip():
                 item["readme_text"] = readme[:30000]
+        # Documented GraphQL social-preview URL; formatter falls back to the
+        # generated opengraph card if this is unavailable.
+        if callable(self.post_json) and "/" in full_name:
+            owner, repo = full_name.split("/", 1)
+            try:
+                result = self.post_json(
+                    "https://api.github.com/graphql",
+                    {
+                        "query": "query($owner:String!,$repo:String!){repository(owner:$owner,name:$repo){openGraphImageUrl}}",
+                        "variables": {"owner": owner, "repo": repo},
+                    },
+                )
+                image_url = (((result.get("data") or {}).get("repository") or {}).get("openGraphImageUrl"))
+                if isinstance(image_url, str) and image_url.startswith("https://"):
+                    item["image_url"] = image_url
+            except Exception:
+                pass
         return item
 
 
@@ -90,6 +109,32 @@ def request_github_json(url: str, token: str = "") -> dict[str, Any]:
     if token:
         headers["Authorization"] = f"Bearer {token}"
     request = Request(url, headers=headers)
+    try:
+        with urlopen(request, timeout=20) as response:
+            result = json.loads(response.read().decode("utf-8"))
+    except HTTPError as error:
+        raise RuntimeError(f"GitHub API returned HTTP {error.code}") from None
+    except (URLError, TimeoutError, OSError):
+        raise RuntimeError("Could not reach the GitHub API") from None
+    if not isinstance(result, dict):
+        raise RuntimeError("GitHub API returned an unexpected response")
+    return result
+
+
+def post_github_json(url: str, payload: dict[str, Any], token: str = "") -> dict[str, Any]:
+    from urllib.error import HTTPError, URLError
+    from urllib.request import Request, urlopen
+    import json
+
+    headers = {
+        "Accept": "application/vnd.github+json",
+        "Content-Type": "application/json",
+        "User-Agent": "github-radar-telegram-automation",
+        "X-GitHub-Api-Version": "2022-11-28",
+    }
+    if token:
+        headers["Authorization"] = f"Bearer {token}"
+    request = Request(url, data=json.dumps(payload).encode("utf-8"), headers=headers, method="POST")
     try:
         with urlopen(request, timeout=20) as response:
             result = json.loads(response.read().decode("utf-8"))

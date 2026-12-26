@@ -58,7 +58,7 @@ class FriendlyGitHubCaptionTests(unittest.TestCase):
 
     def test_ai_prompt_requires_friendly_evidence_based_copy(self):
         self.assertIn("خودمانی", SYSTEM_PROMPT)
-        self.assertIn("هیچ قابلیت", SYSTEM_PROMPT)
+        self.assertIn("چیزی را حدس نزن", SYSTEM_PROMPT)
         self.assertIn("۳ تا ۴ بخش کوتاه", SYSTEM_PROMPT)
         self.assertIn("README", SYSTEM_PROMPT)
         self.assertIn("ایموجی مرتبط و متفاوت", SYSTEM_PROMPT)

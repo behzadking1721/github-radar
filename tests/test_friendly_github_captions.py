@@ -83,7 +83,7 @@ class FriendlyGitHubCaptionTests(unittest.TestCase):
         self.assertIn("🧠", summary)
         self.assertIn("⚙️", summary)
         self.assertIn("💻", summary)
-        self.assertIn("\\n", summary)
+        self.assertIn("\n", summary)
         self.assertLessEqual(len(summary), 520)
 
     def test_image_and_buttons_remain_unchanged(self):

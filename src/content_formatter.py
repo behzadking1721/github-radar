@@ -193,6 +193,14 @@ def format_api(item: dict[str, Any], channel_title: str) -> str:
 
 def _format_verified_external_api(item: dict[str, Any], channel_title: str) -> str:
     name = _escape(required_text(item.get("title"), "item.title"), 160)
+    category_labels = {
+        "ai": "هوش مصنوعی",
+        "developer": "ابزارهای توسعه‌دهندگان",
+        "infrastructure": "زیرساخت",
+        "data": "داده و اطلاعات",
+        "other": "کاربردی",
+    }
+    category = category_labels.get(str(item.get("category", "other")), "کاربردی")
     description = _escape(required_text(item.get("description"), "item.description"), 900)
     applications = item.get("applications", [])
     if not isinstance(applications, list) or not applications:
@@ -239,7 +247,7 @@ def _format_verified_external_api(item: dict[str, Any], channel_title: str) -> s
     steps = item.get("setup_steps", [])
     if not isinstance(steps, list) or not steps:
         raise ValueError("Verified API must include practical setup_steps")
-    setup = "\\n".join(
+    setup = "\n".join(
         f"{index + 1}. {_escape(step, 240)}" for index, step in enumerate(steps[:5])
     )
     docs = _link("مستندات رسمی", required_text(item.get("docs_url"), "item.docs_url"))
@@ -254,6 +262,7 @@ def _format_verified_external_api(item: dict[str, Any], channel_title: str) -> s
     verified = _escape(required_text(item.get("last_verified"), "item.last_verified"), 20)
     lines = [
         f"<b>🛰 {_escape(channel_title, 100)} | {name}</b>",
+        f"🏷 دسته: {category}",
         "",
         f"👋 {description}",
         "",
@@ -284,7 +293,7 @@ def _format_verified_external_api(item: dict[str, Any], channel_title: str) -> s
     ])
     if signup_line:
         lines.append(signup_line)
-    return "\\n".join(lines)
+    return "\n".join(lines)
 
 
 def format_future_tech(item: dict[str, Any], channel_title: str) -> str:

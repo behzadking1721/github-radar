@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import html
+import re
 from typing import Any
 from urllib.parse import quote, urlparse
 
@@ -10,7 +11,7 @@ UNKNOWN = "در اطلاعات عمومی این مخزن اعلام نشده ا
 
 
 def _escape(value: Any, limit: int = 600) -> str:
-    text = str(value).strip()
+    text = re.sub(r"\s+", " ", str(value)).strip()
     if len(text) > limit:
         text = text[: limit - 1].rstrip() + "…"
     return html.escape(text, quote=True)
@@ -165,71 +166,120 @@ def format_github(item: dict[str, Any], channel_title: str) -> str:
 def format_api(item: dict[str, Any], channel_title: str) -> str:
     if item.get("source") == "verified_external_api":
         return _format_verified_external_api(item, channel_title)
+    project = _escape(required_text(item.get("title"), "item.title"), 160)
     description = _escape(required_text(item.get("description"), "item.description"))
     license_name = _escape(required_text(item.get("license"), "item.license"), 100)
     return "\n".join(
         [
-            f"<b>{_escape(channel_title, 100)}</b>",
-            "",
-            f"📌 پروژهٔ API: <b>{_escape(required_text(item.get('title'), 'item.title'), 160)}</b>",
-            "",
-            "📝 کارکرد و کاربرد:",
-            f"توضیح ثبت‌شده در GitHub: {description}",
-            "این مخزن برای بررسی یا میزبانی شخصی پروژه است؛ وجود سرویس عمومیِ رایگان از این اطلاعات نتیجه نمی‌شود.",
-            "",
-            "💳 وضعیت هزینه:",
-            f"Free and open source (کد پروژه، مجوز {license_name}).",
-            "هزینهٔ میزبانی و استفاده از سرویس‌های شخص ثالث جداگانه است.",
-            "",
-            "🪪 ثبت‌نام و کلید API:",
-            "برای سرویس میزبانی‌شده قابل‌تأیید نیست؛ تنظیمات اجرای شخصی به مستندات پروژه بستگی دارد.",
-            "⏱ محدودیت و شرایط استفاده:",
-            "Pricing or free-tier limits could not be verified.",
-            "",
-            f"📚 مستندات و مخزن: {_repo_link(item)}",
+            f"<b>🛰 {_escape(channel_title, 100)} | {project}</b>",
+            f"👋 {description}",
+            "🧩 این مخزن کد یک پروژهٔ متن‌بازه؛ می‌تونی برای بررسی یا میزبانی شخصی سراغش بری.",
+            f"🔓 مجوز کد: {license_name}.",
+            "💳 رایگان بودن API عمومی یا داشتن سهمیهٔ رایگان از اطلاعات مخزن قابل تأیید نیست؛ هزینهٔ میزبانی و سرویس‌های جانبی جداست.",
+            f"🔗 {_repo_link(item)}",
         ]
     )
 
 
 def _format_verified_external_api(item: dict[str, Any], channel_title: str) -> str:
-    description = _escape(required_text(item.get("description"), "item.description"))
+    name = _escape(required_text(item.get("title"), "item.title"), 160)
+    category_labels = {
+        "ai": "هوش مصنوعی",
+        "developer": "ابزارهای توسعه‌دهندگان",
+        "infrastructure": "زیرساخت",
+        "data": "داده و اطلاعات",
+        "other": "کاربردی",
+    }
+    category = category_labels.get(str(item.get("category", "other")), "کاربردی")
+    description = _escape(required_text(item.get("description"), "item.description"), 900)
     applications = item.get("applications", [])
     if not isinstance(applications, list) or not applications:
         raise ValueError("Verified API must list its practical applications")
-    uses = "، ".join(_escape(value, 100) for value in applications[:5])
-    limits = item.get("request_limits")
-    limits_text = (
-        _escape(limits, 300)
-        if isinstance(limits, str) and limits.strip()
-        else "Pricing or free-tier limits could not be verified."
+    uses = "، ".join(_escape(value, 120) for value in applications[:5])
+    free_quota = _escape(required_text(item.get("free_quota"), "item.free_quota"), 450)
+    quota_period = _escape(required_text(item.get("quota_period"), "item.quota_period"), 100)
+    token_quota = item.get("token_quota")
+    token_period = item.get("token_quota_period")
+    token_line = ""
+    if isinstance(token_quota, int) and not isinstance(token_quota, bool):
+        token_line = f"🪙 سهمیهٔ مصرف توکن: {token_quota:,}".translate(str.maketrans("0123456789", "۰۱۲۳۴۵۶۷۸۹"))
+        if token_period:
+            token_line += f" در {_escape(token_period, 80)}"
+        token_line += " (این سهمیهٔ مصرفه، نه اندازهٔ Context Window)."
+    context_window = item.get("context_window")
+    context_line = (
+        f"🧠 اندازهٔ Context Window: {_escape(context_window, 160)}"
+        if isinstance(context_window, str) and context_window.strip()
+        else "🧠 اندازهٔ Context Window در اطلاعات رسمی مشخص نشده."
     )
-    registration = "بله" if item.get("registration_required") else "خیر"
-    api_key = "بله" if item.get("api_key_required") else "خیر"
-    docs = _link("مستندات رسمی", required_text(item.get("docs_url"), "item.docs_url"))
-    api_link = _link("وب‌سایت/API", required_text(item.get("url"), "item.url"))
+    rate_limits = item.get("rate_limits") or item.get("request_limits")
+    rate_line = (
+        f"🚦 محدودیت درخواست: {_escape(rate_limits, 350)}"
+        if isinstance(rate_limits, str) and rate_limits.strip()
+        else "🚦 محدودیت تعداد درخواست‌ها در اطلاعات رسمی مشخص نشده."
+    )
+    restrictions = _escape(required_text(item.get("restrictions"), "item.restrictions"), 500)
+    region = item.get("region_restrictions")
+    region_line = (
+        f"🌍 محدودیت کشورها: {_escape(region, 250)}"
+        if isinstance(region, str) and region.strip()
+        else "🌍 قبل از ثبت‌نام، مطمئن شو سرویس در کشور محل استفاده‌ات در دسترسه."
+    )
+    commercial = item.get("commercial_use")
+    commercial_line = (
+        f"🏢 استفادهٔ تجاری: {_escape(commercial, 250)}"
+        if isinstance(commercial, str) and commercial.strip()
+        else "🏢 برای استفادهٔ تجاری، شرایط خود سرویس رو بررسی کن."
+    )
+    registration = "نیازه" if item.get("registration_required") else "نیست"
+    api_key = "نیازه" if item.get("api_key_required") else "نیست"
+    card_value = item.get("card_required")
+    card = "نیازه" if card_value is True else "نیست" if card_value is False else "مشخص نشده"
+    steps = item.get("setup_steps", [])
+    if not isinstance(steps, list) or not steps:
+        raise ValueError("Verified API must include practical setup_steps")
+    setup = "\n".join(
+        f"{index + 1}. {_escape(step, 240)}" for index, step in enumerate(steps[:5])
+    )
+    docs = _link("مستندات", required_text(item.get("docs_url"), "item.docs_url"))
+    api_link = _link("وب‌سایت سرویس", required_text(item.get("url"), "item.url"))
+    signup = item.get("signup_url")
+    signup_line = f"🧾 ثبت‌نام و دریافت کلید: {_link('اینجا', signup)}" if signup else ""
     evidence = _link(
-        "منبع وضعیت هزینه",
+        "جزئیات تعرفه",
         required_text(item.get("pricing_evidence_url"), "item.pricing_evidence_url"),
     )
-    return "\n".join(
-        [
-            f"<b>{_escape(channel_title, 100)}</b>",
-            "",
-            f"📌 API: <b>{_escape(required_text(item.get('title'), 'item.title'), 160)}</b>",
-            "",
-            "📝 کارکرد:",
-            description,
-            f"⚙️ کاربردها: {uses}",
-            f"💳 وضعیت: {_escape(required_text(item.get('free_status'), 'item.free_status'), 100)}",
-            f"🔎 پشتوانهٔ قیمت: {_escape(required_text(item.get('pricing_evidence'), 'item.pricing_evidence'))} ({evidence})",
-            f"🪪 ثبت‌نام لازم است؟ {registration} | کلید API لازم است؟ {api_key}",
-            f"⏱ محدودیت رسمی: {limits_text}",
-            f"⚠️ محدودیت‌های مهم: {_escape(required_text(item.get('restrictions'), 'item.restrictions'))}",
-            f"📚 {docs}",
-            f"🔗 {api_link}",
-        ]
-    )
+    pricing = _escape(required_text(item.get("pricing_evidence"), "item.pricing_evidence"), 450)
+    verified = _escape(required_text(item.get("last_verified"), "item.last_verified"), 20)
 
+    lines = [
+        f"<b>🛰 {_escape(channel_title, 100)} | {name}</b>",
+        f"🏷 دسته: {category}",
+        f"👋 {description}",
+        f"💡 به درد این کارها می‌خوره: {uses}.",
+        "🚀 برای شروع:",
+        setup,
+        f"🪪 ثبت‌نام: {registration} | کلید API: {api_key} | کارت بانکی: {card}",
+        f"🎁 سهمیهٔ رایگان: {free_quota}",
+        f"🗓 دورهٔ سهمیه: {quota_period}",
+    ]
+    if token_line:
+        lines.append(token_line)
+    lines.extend([
+        context_line,
+        rate_line,
+        f"⚠️ حواست به این نکته باشه: {restrictions}",
+        region_line,
+        commercial_line,
+        f"🔎 شرایط رایگان: {_escape(required_text(item.get('free_status'), 'item.free_status'), 100)}؛ {pricing} ({evidence})",
+        f"📅 آخرین بررسی: {verified}",
+        f"🌐 {api_link} | 📚 {docs}",
+    ])
+    if signup_line:
+        lines.append(signup_line)
+    # Keep line spacing consistent: one line break between every item,
+    # with no extra empty lines or uneven paragraph gaps.
+    return "\n".join(lines)
 
 def format_future_tech(item: dict[str, Any], channel_title: str) -> str:
     description = _escape(required_text(item.get("description"), "item.description"))

@@ -48,10 +48,40 @@ def load_verified_apis(path: Path) -> list[dict[str, Any]]:
         limits = api.get("request_limits")
         if limits is not None and (not isinstance(limits, str) or not limits.strip()):
             raise ValueError(f"{field}.request_limits must be text or null")
+        category = required_text(api.get("category"), f"{field}.category").lower()
+        if category not in {"ai", "developer", "infrastructure", "data", "other"}:
+            raise ValueError(f"{field}.category must be ai, developer, infrastructure, data, or other")
+        free_quota = required_text(api.get("free_quota"), f"{field}.free_quota")
+        quota_period = required_text(api.get("quota_period"), f"{field}.quota_period")
+        if api.get("card_required") not in (True, False, None):
+            raise ValueError(f"{field}.card_required must be true, false, or null")
+        setup_steps = api.get("setup_steps")
+        if (
+            not isinstance(setup_steps, list)
+            or not setup_steps
+            or any(not isinstance(value, str) or not value.strip() for value in setup_steps)
+        ):
+            raise ValueError(f"{field}.setup_steps must be a non-empty list of strings")
+        last_verified = required_text(api.get("last_verified"), f"{field}.last_verified")
+        from datetime import date
+        try:
+            date.fromisoformat(last_verified)
+        except ValueError as error:
+            raise ValueError(f"{field}.last_verified must use YYYY-MM-DD") from error
+        token_quota = api.get("token_quota")
+        if token_quota is not None and (
+            isinstance(token_quota, bool) or not isinstance(token_quota, int) or token_quota < 0
+        ):
+            raise ValueError(f"{field}.token_quota must be a non-negative integer or null")
+        for key in ("context_window", "token_quota_period", "rate_limits", "region_restrictions", "commercial_use"):
+            value = api.get(key)
+            if value is not None and (not isinstance(value, str) or not value.strip()):
+                raise ValueError(f"{field}.{key} must be text or null")
         validated.append(
             {
                 "id": required_text(api.get("id"), f"{field}.id").lower(),
                 "title": required_text(api.get("name"), f"{field}.name"),
+                "category": category,
                 "description": required_text(api.get("description"), f"{field}.description"),
                 "applications": applications,
                 "free_status": status,
@@ -64,6 +94,18 @@ def load_verified_apis(path: Path) -> list[dict[str, Any]]:
                 "registration_required": api["registration_required"],
                 "api_key_required": api["api_key_required"],
                 "request_limits": limits,
+                "free_quota": free_quota,
+                "quota_period": quota_period,
+                "token_quota": token_quota,
+                "token_quota_period": api.get("token_quota_period"),
+                "context_window": api.get("context_window"),
+                "rate_limits": api.get("rate_limits"),
+                "card_required": api.get("card_required"),
+                "setup_steps": setup_steps,
+                "signup_url": _https_url(api["signup_url"], f"{field}.signup_url") if api.get("signup_url") else None,
+                "region_restrictions": api.get("region_restrictions"),
+                "commercial_use": api.get("commercial_use"),
+                "last_verified": last_verified,
                 "restrictions": required_text(api.get("restrictions"), f"{field}.restrictions"),
                 "docs_url": _https_url(api.get("docs_url"), f"{field}.docs_url"),
                 "url": _https_url(api.get("api_url"), f"{field}.api_url"),

@@ -136,8 +136,9 @@ class AutomationTests(unittest.TestCase):
                     self.assertIn('<a href="https://github.com/example/project">', text)
                     self.assertLessEqual(len(text), 3900)
         api_text = format_post("free-api-radar", repo, "عنوان کانال")
-        self.assertIn("Pricing or free-tier limits could not be verified.", api_text)
-        self.assertIn("Free and open source", api_text)
+        self.assertIn("رایگان بودن API عمومی", api_text)
+        self.assertIn("مجوز کد: MIT", api_text)
+        self.assertIn("میزبانی شخصی", api_text)
 
     def test_github_caption_is_persian_photo_ready(self):
         repo = {
@@ -301,6 +302,7 @@ class AutomationTests(unittest.TestCase):
     def test_external_api_catalog_requires_verifiable_free_status(self):
         record = {
             "id": "sample-service",
+            "category": "ai",
             "name": "Sample service",
             "description": "A service description.",
             "applications": ["Learning"],
@@ -310,6 +312,18 @@ class AutomationTests(unittest.TestCase):
             "registration_required": False,
             "api_key_required": False,
             "request_limits": None,
+            "free_quota": "۱۰۰ هزار درخواست در ماه",
+            "quota_period": "ماهانه",
+            "token_quota": 1000000,
+            "token_quota_period": "ماهانه",
+            "context_window": "۱۲۸ هزار توکن برای هر درخواست",
+            "rate_limits": "۶۰ درخواست در دقیقه",
+            "card_required": None,
+            "setup_steps": ["در سایت ثبت‌نام کن", "از داشبورد یک API Key بساز", "کلید را در برنامه قرار بده"],
+            "signup_url": "https://example.org/signup",
+            "region_restrictions": "در کشورهای پشتیبانی‌شده قابل استفاده است.",
+            "commercial_use": "طبق شرایط استفادهٔ رسمی مجاز است.",
+            "last_verified": "2026-12-26",
             "restrictions": "Use subject to the linked terms.",
             "docs_url": "https://example.org/docs",
             "api_url": "https://example.org",
@@ -320,7 +334,16 @@ class AutomationTests(unittest.TestCase):
             item = load_verified_apis(catalog)[0]
             text = format_post("free-api-radar", item, "رادار")
             self.assertIn("Free public API", text)
-            self.assertIn("Pricing or free-tier limits could not be verified.", text)
+            self.assertIn("۱۰۰ هزار درخواست در ماه", text)
+            self.assertIn("۱,۰۰۰,۰۰۰", text)
+            self.assertIn("اندازهٔ Context Window", text)
+            self.assertIn("برای شروع:", text)
+            self.assertIn("به درد این کارها می‌خوره", text)
+            self.assertNotIn(chr(10) + chr(10), text)
+            self.assertIn("کارت بانکی: مشخص نشده", text)
+            self.assertIn("ثبت‌نام و دریافت کلید", text)
+            self.assertIn("آخرین بررسی: 2026-12-26", text)
+            self.assertNotIn(chr(92) + "n", text)
             record["free_status"] = "Trial credits only"
             catalog.write_text(json.dumps({"apis": [record]}), encoding="utf-8")
             with self.assertRaises(ValueError):

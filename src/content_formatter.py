@@ -10,7 +10,7 @@ UNKNOWN = "در اطلاعات عمومی این مخزن اعلام نشده ا
 
 
 def _escape(value: Any, limit: int = 600) -> str:
-    text = str(value).strip()
+    text = re.sub(r"\\s+", " ", str(value)).strip()
     if len(text) > limit:
         text = text[: limit - 1].rstrip() + "…"
     return html.escape(text, quote=True)
@@ -212,90 +212,84 @@ def _format_verified_external_api(item: dict[str, Any], channel_title: str) -> s
     token_period = item.get("token_quota_period")
     token_line = ""
     if isinstance(token_quota, int) and not isinstance(token_quota, bool):
-        token_line = f"🪙 سهمیهٔ توکن: {token_quota:,}".translate(str.maketrans("0123456789", "۰۱۲۳۴۵۶۷۸۹"))
+        token_line = f"🪙 سهمیهٔ مصرف توکن: {token_quota:,}".translate(str.maketrans("0123456789", "۰۱۲۳۴۵۶۷۸۹"))
         if token_period:
             token_line += f" در {_escape(token_period, 80)}"
-        token_line += " (این عدد سهمیهٔ مصرف است، نه اندازهٔ Context Window)."
+        token_line += " (این سهمیهٔ مصرفه، نه اندازهٔ Context Window)."
     context_window = item.get("context_window")
     context_line = (
-        f"🧠 پنجرهٔ Context: {_escape(context_window, 160)}"
+        f"🧠 اندازهٔ Context Window: {_escape(context_window, 160)}"
         if isinstance(context_window, str) and context_window.strip()
-        else "🧠 اندازهٔ Context Window در منبع رسمی مشخص نشده است."
+        else "🧠 اندازهٔ Context Window در اطلاعات رسمی مشخص نشده."
     )
     rate_limits = item.get("rate_limits") or item.get("request_limits")
     rate_line = (
-        f"🚦 محدودیت سرعت: {_escape(rate_limits, 350)}"
+        f"🚦 محدودیت درخواست: {_escape(rate_limits, 350)}"
         if isinstance(rate_limits, str) and rate_limits.strip()
-        else "🚦 سقف درخواست در دقیقه/روز در منبع رسمی مشخص نشده است."
+        else "🚦 محدودیت تعداد درخواست‌ها در اطلاعات رسمی مشخص نشده."
     )
     restrictions = _escape(required_text(item.get("restrictions"), "item.restrictions"), 500)
     region = item.get("region_restrictions")
     region_line = (
-        f"🌍 محدودیت منطقه‌ای: {_escape(region, 250)}"
+        f"🌍 محدودیت کشورها: {_escape(region, 250)}"
         if isinstance(region, str) and region.strip()
-        else "🌍 محدودیت منطقه‌ای جداگانه‌ای در منبع بررسی‌شده ذکر نشده؛ قبل از ثبت‌نام شرایط کشور خودتان را چک کنید."
+        else "🌍 قبل از ثبت‌نام، مطمئن شو سرویس در کشور محل استفاده‌ات در دسترسه."
     )
     commercial = item.get("commercial_use")
     commercial_line = (
         f"🏢 استفادهٔ تجاری: {_escape(commercial, 250)}"
         if isinstance(commercial, str) and commercial.strip()
-        else "🏢 شرایط استفادهٔ تجاری را باید در Terms رسمی سرویس بررسی کنید."
+        else "🏢 برای استفادهٔ تجاری، شرایط خود سرویس رو بررسی کن."
     )
-    registration = "لازم است" if item.get("registration_required") else "لازم نیست"
-    api_key = "لازم است" if item.get("api_key_required") else "لازم نیست"
+    registration = "نیازه" if item.get("registration_required") else "نیست"
+    api_key = "نیازه" if item.get("api_key_required") else "نیست"
     card_value = item.get("card_required")
-    card = "لازم است" if card_value is True else "لازم نیست" if card_value is False else "در منبع رسمی روشن نشده"
+    card = "نیازه" if card_value is True else "نیست" if card_value is False else "مشخص نشده"
     steps = item.get("setup_steps", [])
     if not isinstance(steps, list) or not steps:
         raise ValueError("Verified API must include practical setup_steps")
-    setup = "\n".join(
+    setup = "\\n".join(
         f"{index + 1}. {_escape(step, 240)}" for index, step in enumerate(steps[:5])
     )
-    docs = _link("مستندات رسمی", required_text(item.get("docs_url"), "item.docs_url"))
+    docs = _link("مستندات", required_text(item.get("docs_url"), "item.docs_url"))
     api_link = _link("وب‌سایت سرویس", required_text(item.get("url"), "item.url"))
     signup = item.get("signup_url")
-    signup_line = f"🧾 {_link('ثبت‌نام / دریافت API Key', signup)}" if signup else ""
+    signup_line = f"🧾 ثبت‌نام و دریافت کلید: {_link('اینجا', signup)}" if signup else ""
     evidence = _link(
-        "صفحهٔ رسمی قیمت‌گذاری",
+        "جزئیات تعرفه",
         required_text(item.get("pricing_evidence_url"), "item.pricing_evidence_url"),
     )
     pricing = _escape(required_text(item.get("pricing_evidence"), "item.pricing_evidence"), 450)
     verified = _escape(required_text(item.get("last_verified"), "item.last_verified"), 20)
+
     lines = [
         f"<b>🛰 {_escape(channel_title, 100)} | {name}</b>",
         f"🏷 دسته: {category}",
-        "",
         f"👋 {description}",
-        "",
         f"💡 به درد این کارها می‌خوره: {uses}.",
-        "",
-        "🚀 برای راه‌اندازی:",
+        "🚀 برای شروع:",
         setup,
         f"🪪 ثبت‌نام: {registration} | کلید API: {api_key} | کارت بانکی: {card}",
-        "",
         f"🎁 سهمیهٔ رایگان: {free_quota}",
-        f"🗓 دورهٔ محاسبه/تمدید سهمیه: {quota_period}",
+        f"🗓 دورهٔ سهمیه: {quota_period}",
     ]
     if token_line:
         lines.append(token_line)
     lines.extend([
         context_line,
         rate_line,
-        "",
-        f"⚠️ چند نکته قبل از استفاده: {restrictions}",
+        f"⚠️ حواست به این نکته باشه: {restrictions}",
         region_line,
         commercial_line,
-        "",
-        f"🔍 وضعیت رایگان‌بودن: {_escape(required_text(item.get('free_status'), 'item.free_status'), 100)}؛ {pricing} ({evidence})",
-        f"📅 آخرین بررسی اطلاعات: {verified}",
-        "",
-        f"🌐 {api_link}",
-        f"📚 {docs}",
+        f"🔎 شرایط رایگان: {_escape(required_text(item.get('free_status'), 'item.free_status'), 100)}؛ {pricing} ({evidence})",
+        f"📅 آخرین بررسی: {verified}",
+        f"🌐 {api_link} | 📚 {docs}",
     ])
     if signup_line:
         lines.append(signup_line)
-    return "\n".join(lines)
-
+    # Keep line spacing consistent: one line break between every item,
+    # with no extra empty lines or uneven paragraph gaps.
+    return "\\n".join(lines)
 
 def format_future_tech(item: dict[str, Any], channel_title: str) -> str:
     description = _escape(required_text(item.get("description"), "item.description"))

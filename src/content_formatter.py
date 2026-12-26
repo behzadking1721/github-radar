@@ -243,7 +243,8 @@ def _format_verified_external_api(item: dict[str, Any], channel_title: str) -> s
     )
     registration = "لازم است" if item.get("registration_required") else "لازم نیست"
     api_key = "لازم است" if item.get("api_key_required") else "لازم نیست"
-    card = "لازم است" if item.get("card_required") else "طبق منبع بررسی‌شده لازم نیست"
+    card_value = item.get("card_required")
+    card = "لازم است" if card_value is True else "لازم نیست" if card_value is False else "در منبع رسمی روشن نشده"
     steps = item.get("setup_steps", [])
     if not isinstance(steps, list) or not steps:
         raise ValueError("Verified API must include practical setup_steps")

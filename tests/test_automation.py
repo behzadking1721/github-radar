@@ -136,8 +136,9 @@ class AutomationTests(unittest.TestCase):
                     self.assertIn('<a href="https://github.com/example/project">', text)
                     self.assertLessEqual(len(text), 3900)
         api_text = format_post("free-api-radar", repo, "عنوان کانال")
-        self.assertIn("Pricing or free-tier limits could not be verified.", api_text)
-        self.assertIn("Free and open source", api_text)
+        self.assertIn("رایگان بودن API عمومی", api_text)
+        self.assertIn("مجوز کد: MIT", api_text)
+        self.assertIn("میزبانی شخصی", api_text)
 
     def test_github_caption_is_persian_photo_ready(self):
         repo = {

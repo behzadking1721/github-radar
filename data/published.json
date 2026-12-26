@@ -135,6 +135,12 @@
         "title": "نمونهٔ آزمایشی قالب پست",
         "url": "https://example.org",
         "published_at": "2026-12-26T15:23:02.170267+00:00"
+      },
+      "5e7af10150601528f25381598e0e1dae2c536ca49033412190b52551a88b1265": {
+        "id": "vexa-ai/vexa",
+        "title": "Vexa-ai/vexa",
+        "url": "https://github.com/Vexa-ai/vexa",
+        "published_at": "2026-12-26T15:32:37.779953+00:00"
       }
     },
     "future-tech-radar": {

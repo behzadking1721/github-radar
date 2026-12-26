@@ -175,7 +175,8 @@ def format_github(item: dict[str, Any], channel_title: str) -> str:
         stats.append(f"🍴 {item['forks']:,}")
     summary = _escape(item.get("persian_summary") or persian_summary(item), 520)
     emoji = _github_summary_emoji(item)
-    if not summary.startswith(emoji):
+    leading_emojis = ("🤖", "🔐", "🔄", "📊", "🗄️", "🧪", "📚", "🌐", "⚙️", "💡", "🖥️", "🧭", "🔗", "⌨️", "🧩")
+    if not summary.startswith(leading_emojis):
         summary = f"{emoji} {summary}"
     hashtags = _github_hashtags(raw_topics)
     lines = [

@@ -27,7 +27,7 @@ class FriendlyGitHubCaptionTests(unittest.TestCase):
             caption = format_post("github-radar", self.repo, "GitHub Radar")
 
         self.assertIn("\n🤖 ", caption)
-        self.assertIn("همکار برنامه‌نویس", caption)
+        self.assertIn("ایجنت برنامه‌نویسی", caption)
         self.assertIn("⭐ 204", caption)
         self.assertIn("🍴 15", caption)
         self.assertIn("🛠 TypeScript", caption)

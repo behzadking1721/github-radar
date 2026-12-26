@@ -38,6 +38,30 @@
         "url": "https://github.com/AFK-surf/monoid",
         "published_at": "2026-12-25T10:51:23.433665+00:00"
       },
+      "f0c1986ba7100c42411db5d4d2b62ab9576481080b393acaaba01786f446b16f": {
+        "id": "evanzhang008/open-walnut",
+        "title": "EvanZhang008/open-walnut",
+        "url": "https://github.com/EvanZhang008/open-walnut",
+        "published_at": "2026-12-25T15:35:06.934302+00:00"
+      },
+      "04008c192cce0e32d511e86c08ca2152371f118cf41cd2f9be81eb6622606a7a": {
+        "id": "jahala/tilth",
+        "title": "jahala/tilth",
+        "url": "https://github.com/jahala/tilth",
+        "published_at": "2026-12-25T16:30:18.894140+00:00"
+      },
+      "54c30d3512ca3a6d5befbcdcaea1fa7720a34f6bbb4360edf1c092ad38e0dd81": {
+        "id": "lijiaqi-ai-product-manager/dsh-agent-compare",
+        "title": "lijiaqi-AI-Product-Manager/dsh-agent-compare",
+        "url": "https://github.com/lijiaqi-AI-Product-Manager/dsh-agent-compare",
+        "published_at": "2026-12-25T17:27:57.988991+00:00"
+      },
+      "5ea98201d4292cfebd65882578b9ddb0856bb7afb176d96ef19f5dbc8167da8d": {
+        "id": "kettuai/kettu",
+        "title": "KettuAI/Kettu",
+        "url": "https://github.com/KettuAI/Kettu",
+        "published_at": "2026-12-25T17:53:53.038589+00:00"
+      },
       "189dc7c9236afa098ac5f3b025c309388f5043c3212c7d143084f57411e52915": {
         "id": "schmitech/orbit",
         "title": "schmitech/orbit",
@@ -63,6 +87,12 @@
         "title": "rmyndharis/OpenWA",
         "url": "https://github.com/rmyndharis/OpenWA",
         "published_at": "2026-12-25T10:51:57.163242+00:00"
+      },
+      "b8a4b8f39719ff70479df9793ec5e95b9a8301d112e4a4e2c6cb4ca77ad76570": {
+        "id": "bitvieworg/bitview",
+        "title": "bitvieworg/bitview",
+        "url": "https://github.com/bitvieworg/bitview",
+        "published_at": "2026-12-25T19:59:25.497579+00:00"
       }
     },
     "future-tech-radar": {
@@ -71,6 +101,12 @@
         "title": "renezander030/capcut-cli",
         "url": "https://github.com/renezander030/capcut-cli",
         "published_at": "2026-12-25T10:51:40.476495+00:00"
+      },
+      "f9d109b36990e5221e33d34be44b7e8ae088d6698b9a422085192ad9192ebeaa": {
+        "id": "1jehuang/jcode",
+        "title": "1jehuang/jcode",
+        "url": "https://github.com/1jehuang/jcode",
+        "published_at": "2026-12-25T20:43:13.192208+00:00"
       }
     }
   }

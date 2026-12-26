@@ -293,7 +293,7 @@ def fallback_persian_summary(item: dict[str, Any]) -> str:
             sections.append("⚙️ بخش جالب دیگه، قابلیت توسعه‌پذیری و تغییر کنترل‌شدهٔ بخش‌هایی از ساختار یا ابزارهای خودشه؛ جزئیات دقیق این فرایند در README پروژه توضیح داده شده.")
         if desktop_or_cli:
             sections.append("💻 برای کار باهاش می‌شه از محیط دسکتاپ یا خط فرمان استفاده کرد.")
-        return "\\n".join(sections)
+        return "\n".join(sections)
 
     if any(term in source for term in ("integration platform", "third-party api", "third party api")):
         return (
@@ -315,7 +315,7 @@ def fallback_persian_summary(item: dict[str, Any]) -> str:
             sections.append("🧩 طبق توضیحات پروژه، در کارهایی مثل بازبینی، عیب‌یابی یا مرتب‌سازی کد هم می‌تونه کمک‌کننده باشه.")
         if any(term in source for term in ("terminal", "command line", "cli")):
             sections.append("⌨️ امکان کار از طریق ترمینال یا خط فرمان هم در نظر گرفته شده؛ بنابراین ابزار می‌تونه بخشی از جریان کاری توسعه‌دهنده باشه.")
-        return "\\n".join(sections)
+        return "\n".join(sections)
 
     topic_descriptions = {
         "automation": "خودکارسازی فرایندها و کارهای تکراری",

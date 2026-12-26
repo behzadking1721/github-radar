@@ -204,7 +204,7 @@ def _format_verified_external_api(item: dict[str, Any], channel_title: str) -> s
     token_period = item.get("token_quota_period")
     token_line = ""
     if isinstance(token_quota, int) and not isinstance(token_quota, bool):
-        token_line = f"🪙 سهمیهٔ توکن: {token_quota:,}"
+        token_line = f"🪙 سهمیهٔ توکن: {token_quota:,}".translate(str.maketrans("0123456789", "۰۱۲۳۴۵۶۷۸۹"))
         if token_period:
             token_line += f" در {_escape(token_period, 80)}"
         token_line += " (این عدد سهمیهٔ مصرف است، نه اندازهٔ Context Window)."

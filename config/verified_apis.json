@@ -1,3 +1,40 @@
 {
-  "apis": []
+  "apis": [
+    {
+      "id": "global-free-api-caption-preview",
+      "category": "ai",
+      "name": "نمونهٔ آزمایشی قالب پست",
+      "description": "این یک دادهٔ ساختگی برای دیدن ظاهر پست‌های کانال است. اطلاعات این نمونه واقعی نیست و نباید منتشر شود.",
+      "applications": [
+        "آزمایش نمایش سهمیه",
+        "بررسی مراحل ثبت‌نام",
+        "دیدن لینک‌های سایت و مستندات"
+      ],
+      "free_status": "Free tier with limitations",
+      "pricing_evidence": "اطلاعات ساختگی مخصوص تست؛ این سرویس واقعی نیست.",
+      "pricing_evidence_url": "https://example.org/pricing",
+      "registration_required": true,
+      "api_key_required": true,
+      "request_limits": "نمونه: ۳۰ درخواست در دقیقه (ساختگی)",
+      "free_quota": "نمونه: ۱ میلیون توکن آزمایشی (ساختگی؛ سهمیه واقعی نیست)",
+      "quota_period": "صرفاً نمونه برای تست قالب",
+      "token_quota": 1000000,
+      "token_quota_period": "نمونهٔ ساختگی",
+      "context_window": "نمونه: ۱۲۸ هزار توکن (ساختگی و غیرواقعی)",
+      "rate_limits": "نمونه: ۳۰ درخواست در دقیقه (ساختگی)",
+      "card_required": null,
+      "setup_steps": [
+        "در سایت نمونه ثبت‌نام کن.",
+        "یک API Key آزمایشی بساز.",
+        "کلید را در برنامهٔ آزمایشی قرار بده."
+      ],
+      "signup_url": "https://example.org/signup",
+      "region_restrictions": "برای این نمونهٔ ساختگی، اطلاعات منطقه‌ای وجود ندارد.",
+      "commercial_use": "برای این نمونهٔ ساختگی، شرایط تجاری وجود ندارد.",
+      "last_verified": "2026-12-26",
+      "restrictions": "هشدار: این فقط دادهٔ ساختگی برای تست نمایش است؛ به‌عنوان API واقعی از آن استفاده نکن.",
+      "docs_url": "https://example.org/docs",
+      "api_url": "https://example.org"
+    }
+  ]
 }

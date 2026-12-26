@@ -261,10 +261,13 @@ class GeminiSummaryProvider:
 
 
 def fallback_persian_summary(item: dict[str, Any]) -> str:
-    """Safe Persian text from metadata only; never invents a use case."""
-    topics = [str(topic).strip() for topic in item.get("topics") or [] if str(topic).strip()][:3]
+    """Create a readable, cautious Persian summary from public metadata only."""
+    topics = [str(topic).strip().lower() for topic in item.get("topics") or [] if str(topic).strip()][:5]
     language = str(item.get("language") or "").strip()
     source = (str(item.get("description") or "") + " " + str(item.get("readme_text") or "")).lower()
+
+    # Evidence-backed patterns from the repository description/README take
+    # priority over broad topic labels.
     if "jujutsu" in source and any(term in source for term in ("gui", "graphical", "swiftui", "gpui")):
         return (
             "این پروژه یک رابط گرافیکی برای Jujutsu، ابزار کنترل نسخه، است؛ "
@@ -276,9 +279,41 @@ def fallback_persian_summary(item: dict[str, Any]) -> str:
         return "این پروژه برای خودکارکردن فرایندهای تکراری و ساخت گردش‌کارهای خودکار کاربرد دارد."
     if any(term in source for term in ("coding agent", "ai coding", "code assistant", "terminal agent")):
         return "این پروژه یک دستیار برنامه‌نویسی مبتنی بر هوش مصنوعی است و برای کمک به نوشتن، بررسی یا اصلاح کد در محیط توسعه کاربرد دارد."
+
+    topic_descriptions = {
+        "automation": "خودکارسازی فرایندها و کارهای تکراری",
+        "code-review": "بازبینی کد و بررسی کیفیت تغییرات",
+        "developer-tools": "ساخت ابزارهای کاربردی برای توسعه‌دهندگان",
+        "ai": "هوش مصنوعی و کاربردهای آن",
+        "agents": "عامل‌های نرم‌افزاری و اجرای وظایف",
+        "ai-agents": "عامل‌های هوشمند و اجرای وظایف",
+        "cli": "ابزارهای قابل استفاده از خط فرمان",
+        "security": "امنیت نرم‌افزار و بررسی ریسک‌ها",
+        "database": "ذخیره‌سازی و مدیریت داده‌ها",
+        "api": "طراحی و استفاده از رابط‌های برنامه‌نویسی",
+        "documentation": "مستندسازی و راهنمای استفاده از نرم‌افزار",
+        "testing": "آزمون نرم‌افزار و بررسی درستی عملکرد",
+        "devops": "فرایندهای توسعه و استقرار نرم‌افزار",
+        "web": "ساخت ابزارها و برنامه‌های تحت وب",
+        "frontend": "طراحی و توسعهٔ بخش قابل مشاهدهٔ برنامه‌ها",
+        "backend": "منطق داخلی و سرویس‌های سمت سرور",
+        "productivity": "افزایش بهره‌وری و ساده‌سازی کارها",
+        "monitoring": "پایش وضعیت و عملکرد سامانه‌ها",
+        "data": "پردازش و کار با داده‌ها",
+        "machine-learning": "یادگیری ماشین و تحلیل داده",
+    }
+    described_topics = [topic_descriptions[topic] for topic in topics if topic in topic_descriptions]
+    if described_topics:
+        topic_text = "، ".join(described_topics[:3])
+        return (
+            f"💡 این پروژه به حوزهٔ {topic_text} مربوط است. "
+            "این برچسب‌ها حوزهٔ کلی مخزن را نشان می‌دهند، نه فهرست قابلیت‌های قطعی؛ "
+            "برای شناخت امکانات دقیق، README و نمونه‌های خود پروژه را ببینید."
+        )
+
     details = []
     if topics:
-        details.append("موضوع‌های ثبت‌شدهٔ آن " + "، ".join(topics) + " است")
+        details.append("موضوع‌های ثبت‌شدهٔ آن " + "، ".join(topics[:3]) + " است")
     if language:
         details.append(f"زبان اصلی آن {language} است")
     if details:

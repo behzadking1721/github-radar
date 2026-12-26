@@ -53,8 +53,8 @@ def load_verified_apis(path: Path) -> list[dict[str, Any]]:
             raise ValueError(f"{field}.category must be ai, developer, infrastructure, data, or other")
         free_quota = required_text(api.get("free_quota"), f"{field}.free_quota")
         quota_period = required_text(api.get("quota_period"), f"{field}.quota_period")
-        if not isinstance(api.get("card_required"), bool):
-            raise ValueError(f"{field}.card_required must be true or false")
+        if api.get("card_required") not in (True, False, None):
+            raise ValueError(f"{field}.card_required must be true, false, or null")
         setup_steps = api.get("setup_steps")
         if (
             not isinstance(setup_steps, list)
@@ -100,7 +100,7 @@ def load_verified_apis(path: Path) -> list[dict[str, Any]]:
                 "token_quota_period": api.get("token_quota_period"),
                 "context_window": api.get("context_window"),
                 "rate_limits": api.get("rate_limits"),
-                "card_required": api["card_required"],
+                "card_required": api.get("card_required"),
                 "setup_steps": setup_steps,
                 "signup_url": _https_url(api["signup_url"], f"{field}.signup_url") if api.get("signup_url") else None,
                 "region_restrictions": api.get("region_restrictions"),

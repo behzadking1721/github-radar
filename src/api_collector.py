@@ -48,6 +48,9 @@ def load_verified_apis(path: Path) -> list[dict[str, Any]]:
         limits = api.get("request_limits")
         if limits is not None and (not isinstance(limits, str) or not limits.strip()):
             raise ValueError(f"{field}.request_limits must be text or null")
+        category = required_text(api.get("category"), f"{field}.category").lower()
+        if category not in {"ai", "developer", "infrastructure", "data", "other"}:
+            raise ValueError(f"{field}.category must be ai, developer, infrastructure, data, or other")
         free_quota = required_text(api.get("free_quota"), f"{field}.free_quota")
         quota_period = required_text(api.get("quota_period"), f"{field}.quota_period")
         if not isinstance(api.get("card_required"), bool):
@@ -78,6 +81,7 @@ def load_verified_apis(path: Path) -> list[dict[str, Any]]:
             {
                 "id": required_text(api.get("id"), f"{field}.id").lower(),
                 "title": required_text(api.get("name"), f"{field}.name"),
+                "category": category,
                 "description": required_text(api.get("description"), f"{field}.description"),
                 "applications": applications,
                 "free_status": status,

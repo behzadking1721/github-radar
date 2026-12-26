@@ -166,28 +166,17 @@ def format_github(item: dict[str, Any], channel_title: str) -> str:
 def format_api(item: dict[str, Any], channel_title: str) -> str:
     if item.get("source") == "verified_external_api":
         return _format_verified_external_api(item, channel_title)
+    project = _escape(required_text(item.get("title"), "item.title"), 160)
     description = _escape(required_text(item.get("description"), "item.description"))
     license_name = _escape(required_text(item.get("license"), "item.license"), 100)
     return "\n".join(
         [
-            f"<b>{_escape(channel_title, 100)}</b>",
-            "",
-            f"📌 پروژهٔ API: <b>{_escape(required_text(item.get('title'), 'item.title'), 160)}</b>",
-            "",
-            "📝 کارکرد و کاربرد:",
-            f"توضیح ثبت‌شده در GitHub: {description}",
-            "این مخزن برای بررسی یا میزبانی شخصی پروژه است؛ وجود سرویس عمومیِ رایگان از این اطلاعات نتیجه نمی‌شود.",
-            "",
-            "💳 وضعیت هزینه:",
-            f"Free and open source (کد پروژه، مجوز {license_name}).",
-            "هزینهٔ میزبانی و استفاده از سرویس‌های شخص ثالث جداگانه است.",
-            "",
-            "🪪 ثبت‌نام و کلید API:",
-            "برای سرویس میزبانی‌شده قابل‌تأیید نیست؛ تنظیمات اجرای شخصی به مستندات پروژه بستگی دارد.",
-            "⏱ محدودیت و شرایط استفاده:",
-            "Pricing or free-tier limits could not be verified.",
-            "",
-            f"📚 مستندات و مخزن: {_repo_link(item)}",
+            f"<b>🛰 {_escape(channel_title, 100)} | {project}</b>",
+            f"👋 {description}",
+            "🧩 این مخزن کد یک پروژهٔ متن‌بازه؛ می‌تونی برای بررسی یا میزبانی شخصی سراغش بری.",
+            f"🔓 مجوز کد: {license_name}.",
+            "💳 رایگان بودن API عمومی یا داشتن سهمیهٔ رایگان از اطلاعات مخزن قابل تأیید نیست؛ هزینهٔ میزبانی و سرویس‌های جانبی جداست.",
+            f"🔗 {_repo_link(item)}",
         ]
     )
 

@@ -338,11 +338,11 @@ class AutomationTests(unittest.TestCase):
             self.assertIn("اندازهٔ Context Window", text)
             self.assertIn("برای شروع:", text)
             self.assertIn("به درد این کارها می‌خوره", text)
-            self.assertNotIn("\\n\\n", text)
+            self.assertNotIn(chr(10) + chr(10), text)
             self.assertIn("کارت بانکی: مشخص نشده", text)
             self.assertIn("ثبت‌نام و دریافت کلید", text)
             self.assertIn("آخرین بررسی: 2026-12-26", text)
-            self.assertNotIn("\\n", text)
+            self.assertNotIn(chr(92) + "n", text)
             record["free_status"] = "Trial credits only"
             catalog.write_text(json.dumps({"apis": [record]}), encoding="utf-8")
             with self.assertRaises(ValueError):

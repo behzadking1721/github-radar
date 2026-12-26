@@ -301,6 +301,7 @@ class AutomationTests(unittest.TestCase):
     def test_external_api_catalog_requires_verifiable_free_status(self):
         record = {
             "id": "sample-service",
+            "category": "ai",
             "name": "Sample service",
             "description": "A service description.",
             "applications": ["Learning"],
@@ -338,6 +339,7 @@ class AutomationTests(unittest.TestCase):
             self.assertIn("برای راه‌اندازی", text)
             self.assertIn("ثبت‌نام / دریافت API Key", text)
             self.assertIn("آخرین بررسی اطلاعات: 2026-12-26", text)
+            self.assertNotIn("\\\\n", text)
             record["free_status"] = "Trial credits only"
             catalog.write_text(json.dumps({"apis": [record]}), encoding="utf-8")
             with self.assertRaises(ValueError):

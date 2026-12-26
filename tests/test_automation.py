@@ -168,6 +168,35 @@ class AutomationTests(unittest.TestCase):
         self.assertIn("مستندات رسمی", summary)
         self.assertNotIn("useful", summary)
 
+    def test_github_radar_metadata_fallback_is_readable_and_safe(self):
+        repo = {
+            "id": "brunnojob/reporelief",
+            "title": "brunnojob/reporelief",
+            "url": "https://github.com/brunnojob/reporelief",
+            "description": "An English description that must not be published verbatim.",
+            "language": "JavaScript",
+            "license": "MIT",
+            "stars": 466,
+            "forks": 4,
+            "topics": ["automation", "code-review", "developer-tools"],
+        }
+        with patch.dict(os.environ, {"PERSIAN_SUMMARY_PROVIDER": "none"}, clear=False):
+            summary = fallback_persian_summary(repo)
+            caption = format_post("github-radar", repo, "GitHub Radar")
+
+        self.assertIn("خودکارسازی", summary)
+        self.assertIn("بازبینی کد", summary)
+        self.assertIn("توسعه‌دهندگان", summary)
+        self.assertNotIn("An English description", summary)
+        self.assertNotIn("An English description", caption)
+        self.assertIn("⭐ 466", caption)
+        self.assertIn("🍴 4", caption)
+        self.assertIn("🛠 JavaScript", caption)
+        self.assertIn("📄 MIT", caption)
+        self.assertLessEqual(len(caption), 1024)
+        buttons = github_project_buttons(repo)["inline_keyboard"][0]
+        self.assertEqual([button["text"] for button in buttons], ["مشاهده پروژه", "↗️ اشتراک‌گذاری"])
+
     def test_groq_openrouter_and_gemini_provider_requests(self):
         seen = []
         persian = "این پروژه برای خودکارکردن کارهای تکراری ساخته شده و به توسعه‌دهندگان کمک می‌کند زمان کمتری صرف کارهای دستی کنند."

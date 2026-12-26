@@ -11,7 +11,7 @@ UNKNOWN = "در اطلاعات عمومی این مخزن اعلام نشده ا
 
 
 def _escape(value: Any, limit: int = 600) -> str:
-    text = re.sub(r"\\s+", " ", str(value)).strip()
+    text = re.sub(r"\s+", " ", str(value)).strip()
     if len(text) > limit:
         text = text[: limit - 1].rstrip() + "…"
     return html.escape(text, quote=True)
@@ -249,7 +249,7 @@ def _format_verified_external_api(item: dict[str, Any], channel_title: str) -> s
     steps = item.get("setup_steps", [])
     if not isinstance(steps, list) or not steps:
         raise ValueError("Verified API must include practical setup_steps")
-    setup = "\\n".join(
+    setup = "\n".join(
         f"{index + 1}. {_escape(step, 240)}" for index, step in enumerate(steps[:5])
     )
     docs = _link("مستندات", required_text(item.get("docs_url"), "item.docs_url"))
@@ -290,7 +290,7 @@ def _format_verified_external_api(item: dict[str, Any], channel_title: str) -> s
         lines.append(signup_line)
     # Keep line spacing consistent: one line break between every item,
     # with no extra empty lines or uneven paragraph gaps.
-    return "\\n".join(lines)
+    return "\n".join(lines)
 
 def format_future_tech(item: dict[str, Any], channel_title: str) -> str:
     description = _escape(required_text(item.get("description"), "item.description"))
